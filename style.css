@@ -1,0 +1,43 @@
+/* Plain system look: native controls, system font, light/dark from the device. */
+:root { color-scheme: light dark; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+main { max-width: 36rem; margin: 0 auto; padding: 16px 16px 40px; }
+h1 { font-size: 1.6rem; margin: 8px 0 4px; }
+h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+p { margin: 8px 0; }
+.sub, .hint, .small { opacity: .8; }
+.small { font-size: .85rem; }
+fieldset { border: 0; padding: 0; margin: 0; }
+.choices label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1.05rem; }
+.choices input { width: 22px; height: 22px; margin: 0; }
+button, .button, input, textarea { font-size: 17px; }
+button, .button { min-height: 44px; padding: 8px 16px; }
+.wide { width: 100%; }
+.button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+progress { width: 100%; height: 20px; }
+.meta { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; }
+ol.log { padding-left: 1.6em; margin: 12px 0; }
+ol.log li { margin: 4px 0; }
+ol.log li.on { font-weight: 600; }
+ol.log li.ok::marker { content: "✓ "; }
+audio { width: 100%; margin: 12px 0; display: block; }
+textarea { width: 100%; box-sizing: border-box; min-height: 110px; font-family: inherit; }
+label.block { display: block; margin: 12px 0 4px; }
+details { margin: 24px 0; }
+summary { display: list-item; min-height: 44px; padding: 10px 0; box-sizing: border-box; cursor: pointer; }
+input[type=file] { display: block; min-height: 44px; padding: 8px 0; box-sizing: border-box; }
+input[type=file]::file-selector-button { min-height: 44px; }
+input[type=file]::-webkit-file-upload-button { min-height: 44px; }
+.alert { padding: 10px 12px; border-left: 4px solid currentColor; margin: 12px 0; }
+.update { padding: 8px 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+footer { font-size: .85rem; opacity: .8; margin-top: 32px; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 12px 0; }
+td, th { border-bottom: 1px solid rgba(128,128,128,.4); padding: 6px 4px; text-align: left; vertical-align: top; }
+pre { font-size: .75rem; white-space: pre-wrap; opacity: .8; }
+[hidden] { display: none !important; }

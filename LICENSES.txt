@@ -1,0 +1,62 @@
+Third-party parts bundled with this app
+=======================================
+
+Everything below is served from this site. Nothing is loaded from a CDN.
+
+1. Voice: Piper "en_US-ljspeech-medium"
+   Files:   voice/en_US-ljspeech-medium.onnx, voice/en_US-ljspeech-medium.onnx.json
+   Licence: MIT (piper-voices repository licence). Training data: LJ Speech dataset, public domain.
+   Source:  https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
+   Data:    https://keithito.com/LJ-Speech-Dataset/
+
+2. Phonemizer: piper-phonemize + eSpeak NG compiled to WebAssembly
+   Files:   vendor/piper/piper_phonemize.js, .wasm, .data
+   Package: @diffusionstudio/piper-wasm 1.0.0 (MIT) - https://github.com/diffusion-studio/piper-wasm
+   Built from (per that package's README build steps, Emscripten 3.1.47):
+     piper-phonemize (MIT)          - https://github.com/wide-video/piper-phonemize
+                                      (fork of https://github.com/rhasspy/piper-phonemize)
+     eSpeak NG + espeak-ng-data (GPL-3.0-or-later) - https://github.com/rhasspy/espeak-ng
+                                      Copyright (C) 2005 to 2013 by Jonathan Duddington,
+                                      Copyright (C) 2013-2017 Reece H. Dunn, and other contributors
+                                      upstream: https://github.com/espeak-ng/espeak-ng
+   Because eSpeak NG is GPL-3.0-or-later, these three files as a whole are covered by the GPL-3.0.
+   Corresponding source: the repositories above, built with the exact commands in
+   https://github.com/diffusion-studio/piper-wasm#readme . The files here are unmodified copies of
+   the npm package @diffusionstudio/piper-wasm@1.0.0.
+   GPL-3.0 text: COPYING.GPL3 (in this folder); also https://www.gnu.org/licenses/gpl-3.0.txt
+
+3. ONNX Runtime Web 1.31.1 (WebAssembly build)
+   Files:   vendor/ort/ort.wasm.min.js, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm
+   Licence: MIT. Copyright (c) Microsoft Corporation.
+   Source:  https://github.com/microsoft/onnxruntime  (npm: onnxruntime-web)
+
+4. lamejs 1.2.1 (MP3 encoder, a JavaScript port of LAME)
+   Files:   vendor/lame/lame.min.js (unmodified), vendor/lame/LICENSE
+   Licence: LGPL-3.0 (npm package licence; LAME itself is LGPL). Used as a separate, unmodified file.
+   Source:  https://github.com/zhuker/lamejs   LAME project: https://lame.sourceforge.io/
+   LGPL-3.0 text: COPYING.LGPL3 (in this folder, read together with COPYING.GPL3); also https://www.gnu.org/licenses/lgpl-3.0.txt
+
+
+Copyright notices for the MIT-licensed parts
+--------------------------------------------
+Piper voices (item 1):          Copyright (c) 2022 Michael Hansen  (rhasspy/piper, MIT)
+piper-phonemize (item 2):       Copyright (c) 2023 Michael Hansen
+@diffusionstudio/piper-wasm (item 2): Copyright (c) Konstantin Paulus  (package author; MIT)
+ONNX Runtime Web (item 3):      Copyright (c) Microsoft Corporation
+
+MIT licence text (applies to items 1, 2's MIT parts and 3, with the copyright notices above)
+-------------------------------------------------------------------------------------------------
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

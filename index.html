@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://fightbacknews.org; media-src 'self' blob:; img-src 'self' data:; style-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="FB Digest">
+<title>Fight Back! Digest</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Fight Back! Digest</h1>
+  <p class="sub">The latest articles, read aloud as one MP3.</p>
+
+  <div id="update" class="update" hidden role="status">
+    <span>A new version is ready.</span>
+    <button id="updateBtn" type="button">Reload</button>
+  </div>
+
+  <div id="feedAlert" class="alert" hidden role="alert">
+    <strong>Feed unavailable.</strong>
+    <span id="feedAlertText">The news feed could not be reached.</span>
+    You can paste or upload a saved feed below.
+  </div>
+
+  <h2 id="h-count">How many articles?</h2>
+  <fieldset class="choices" aria-labelledby="h-count">
+    <label><input type="radio" name="count" value="3"> 3 latest (about 10 min)</label>
+    <label><input type="radio" name="count" value="5" checked> 5 latest (about 17 min)</label>
+    <label><input type="radio" name="count" value="10"> 10 latest (about 35 min)</label>
+  </fieldset>
+  <p id="countHint" class="hint" aria-live="polite"></p>
+
+  <p><button id="build" class="wide" type="button">Build digest</button></p>
+  <p id="firstNote" class="hint small">The first build downloads the voice (about 95 MB) once. After that it works offline.</p>
+
+  <section id="progressBox" hidden aria-label="Build progress">
+    <p id="status" role="status" aria-live="polite"></p>
+    <progress id="bar" max="100" value="0" aria-label="Build progress"></progress>
+    <div class="meta"><span id="pct">0%</span><span id="eta"></span></div>
+    <p id="wakeNote" class="hint small"></p>
+    <p><button id="cancel" class="wide" type="button">Cancel</button></p>
+    <ol id="log" class="log" aria-label="Articles"></ol>
+  </section>
+
+  <section id="outBox" hidden aria-labelledby="h-out">
+    <h2 id="h-out">Your digest</h2>
+    <audio id="preview" controls preload="metadata" aria-label="Digest preview"></audio>
+    <p><a id="download" class="button wide" href="#" download>Download MP3</a></p>
+    <p id="outName" class="small"></p>
+  </section>
+
+  <details id="fallback">
+    <summary>Feed won't load? Use a saved feed</summary>
+    <label class="block" for="feedFile">Upload a saved feed file (.xml)</label>
+    <input type="file" id="feedFile" accept=".xml,.rss,application/rss+xml,application/xml,text/xml">
+    <label class="block" for="feedPaste">Or paste the feed XML</label>
+    <textarea id="feedPaste" placeholder="&lt;rss ...&gt; ... &lt;/rss&gt;" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <p id="manualHint" class="hint" aria-live="polite"></p>
+    <button id="clearManual" type="button" hidden>Use the live feed again</button>
+  </details>
+
+  <footer>
+    Runs on your phone: no server, no tracking. The only outside request is the news feed, which sees your IP like any visit.
+    Voice: Piper, LJSpeech (public domain data). <a href="LICENSES.txt">Licences</a>.
+  </footer>
+</main>
+<script src="speech.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
