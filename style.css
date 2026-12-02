@@ -13,13 +13,57 @@ h2 { font-size: 1.1rem; margin: 24px 0 8px; }
 p { margin: 8px 0; }
 .sub, .hint, .small { opacity: .8; }
 .small { font-size: .85rem; }
+.hint.warn { font-weight: 600; opacity: 1; }
 fieldset { border: 0; padding: 0; margin: 0; }
-.choices label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1.05rem; }
-.choices input { width: 22px; height: 22px; margin: 0; }
 button, .button, input, textarea { font-size: 17px; }
 button, .button { min-height: 44px; padding: 8px 16px; }
 .wide { width: 100%; }
 .button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick button { flex: 1 1 6.5rem; }
+.pick-bar { margin: 8px 0; }
+.pick-bar input[type=search] {
+  width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px;
+}
+.pick-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pick-meta p { margin: 0; }
+.article-list .empty { padding: 10px 8px; }
+.article-list {
+  max-height: 24rem;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid rgba(128,128,128,.45);
+  margin: 8px 0 16px;
+}
+.article {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(128,128,128,.25);
+  cursor: pointer;
+}
+.article:last-child { border-bottom: 0; }
+.article input { width: 22px; height: 22px; margin: 4px 0 0; flex-shrink: 0; }
+.article-body { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; min-width: 0; flex: 1; }
+.article-date { font-size: .85rem; opacity: .8; white-space: nowrap; }
+.article-title { flex: 1 1 12rem; }
+.badge {
+  font-size: .75rem;
+  line-height: 1.3;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0 6px;
+  opacity: .85;
+  white-space: nowrap;
+}
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
 progress { width: 100%; height: 20px; }
 .meta { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; }
 ol.log { padding-left: 1.6em; margin: 12px 0; }

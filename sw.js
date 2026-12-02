@@ -2,13 +2,13 @@
 'use strict';
 // Bump only SHELL on a release, and add the old SHELL name to OLD.
 // VOICE stays fixed for good, so phones never download the voice twice.
-const SHELL = 'digest-3';
+const SHELL = 'digest-4';
 const VOICE = 'digest-voice';
 // Only this app's own earlier cache names are deleted; nothing else on the origin is touched.
-const OLD = ['fbdigest-shell-v1', 'fbdigest-shell-v2', 'fbdigest-voice-ljs-medium-1', 'digest-1', 'digest-2'];
+const OLD = ['fbdigest-shell-v1', 'fbdigest-shell-v2', 'fbdigest-voice-ljs-medium-1', 'digest-1', 'digest-2', 'digest-3'];
 const SHELL_FILES = [
-  './', 'index.html', 'style.css', 'app.js', 'speech.js', 'tts-worker.js', 'manifest.webmanifest', 'LICENSES.txt', 'COPYING.GPL3', 'COPYING.LGPL3',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
+  './', 'index.html', 'style.css', 'app.js', 'speech.js', 'id3.js', 'tts-worker.js', 'manifest.webmanifest', 'LICENSES.txt', 'COPYING.GPL3', 'COPYING.LGPL3',
+  'cover.jpg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'vendor/lame/lame.min.js', 'vendor/ort/ort.wasm.min.js', 'vendor/ort/ort-wasm-simd-threaded.mjs',
   'vendor/piper/piper_phonemize.js', 'voice/en_US-ljspeech-medium.onnx.json'
 ];

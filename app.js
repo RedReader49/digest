@@ -1,6 +1,10 @@
 'use strict';
 (function () {
   const FEED_URL = 'https://fightbacknews.org/feed/';
+  const WRITEAS_URL = 'https://write.as/api/collections/fightbacknews/posts?page=';
+  const WRITEAS_PAGES = 5;
+  const MAX_LIST = 100;
+  const MAX_SELECT = 10;
   const KBPS = 48;
   const NS_CONTENT = 'http://purl.org/rss/1.0/modules/content/';
   const NS_DC = 'http://purl.org/dc/elements/1.1/';
@@ -12,53 +16,18 @@
   let wakeLock = null;
   let manualXml = null;       // saved feed from paste/upload
   let lastUrl = null;
+  let catalog = [];           // loaded articles, newest first
+  let sourceLabel = '';
+  let selected = new Set();
+  let userTouched = false;
+  let coverBytes = null;
+  let coverPromise = null;
 
-  /* ---------- count picker ---------- */
-  function count() { return +document.querySelector('input[name=count]:checked').value; }
-  function updateHint() {
-    const n = count();
-    const h = $('countHint');
-    if (n === 10) { h.textContent = 'Long build: keep the screen on and this page in front.'; h.classList.add('warn'); }
-    else { h.textContent = ''; h.classList.remove('warn'); }
-  }
-  document.querySelectorAll('input[name=count]').forEach((r) => r.addEventListener('change', updateHint));
-  updateHint();
-  try { if (localStorage.getItem('fbdigest-built')) $('firstNote').hidden = true; } catch (e) { /* private mode */ }
-
-  /* ---------- feed ---------- */
-  async function loadFeedXml() {
-    if (manualXml) return { xml: manualXml, source: 'saved feed' };
-    let res;
-    try {
-      res = await fetch(FEED_URL, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors' });
-    } catch (e) {
-      throw feedError(navigator.onLine === false ? 'You appear to be offline.' : 'The request was blocked or the site is down.');
-    }
-    if (!res.ok) throw feedError('The site answered with error ' + res.status + '.');
-    return { xml: await res.text(), source: 'live feed' };
-  }
-  function feedError(text) {
-    const e = new Error('Feed unavailable. ' + text);
-    e.feed = text;
-    return e;
-  }
-
-  function parseFeed(xmlText) {
-    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
-    if (doc.getElementsByTagName('parsererror').length) throw feedError('The feed text could not be read as XML.');
-    const items = Array.from(doc.getElementsByTagName('item'));
-    if (!items.length) throw feedError('The feed has no articles.');
-    return items.map((it) => {
-      const pick = (tag) => { const el = it.getElementsByTagName(tag)[0]; return el ? el.textContent.trim() : ''; };
-      const ns = (uri, tag) => { const el = it.getElementsByTagNameNS(uri, tag)[0]; return el ? el.textContent.trim() : ''; };
-      const date = new Date(pick('pubDate'));
-      return {
-        title: plain(pick('title')),
-        date: isNaN(date) ? null : date,
-        author: ns(NS_DC, 'creator'),
-        html: ns(NS_CONTENT, 'encoded') || pick('description')
-      };
-    });
+  function corsFetch(url, timeoutMs) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs || 15000);
+    return fetch(url, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', signal: ctrl.signal })
+      .finally(() => clearTimeout(t));
   }
 
   /* ---------- text cleanup ---------- */
@@ -85,7 +54,7 @@
     [/\[\s*\.\.\.\s*\]|…/g, '...']
   ];
   function plain(s) {
-    return s.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    return String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
   }
   function speakable(s) {
     let t = s.replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/\S+@\S+\.\S+/g, '');
@@ -93,6 +62,30 @@
     t = t.replace(/[#*_|<>{}\\^~`=+]/g, ' ').replace(/\s+([,.;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
     if (t && !/[.!?:;"')]$/.test(t)) t += '.';
     return t;
+  }
+  function mdToHtml(md) {
+    if (!md) return '';
+    let s = String(md).replace(/\r\n/g, '\n');
+    s = s.replace(/<!--[\s\S]*?-->/g, '');
+    s = s.replace(/<div[^>]*sharingbuttons[^>]*>[\s\S]*?<\/div>/gi, '');
+    s = s.replace(/!\[[^\]]*]\([^)]+\)/g, '');
+    s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+    s = s.replace(/^\s*#[A-Za-z][\w-]*(?:\s+#[A-Za-z][\w-]*)*\s*$/gm, '');
+    if (/<(p|div|h[1-6]|li|article|blockquote)\b/i.test(s) && /<\/(p|div|h[1-6]|li|article|blockquote)>/i.test(s)) {
+      return s;
+    }
+    s = s.replace(/^#{1,6}\s+(.+)$/gm, '<h3>$1</h3>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/__([^_]+)__/g, '$1');
+    s = s.replace(/\*([^*]+)\*/g, '$1');
+    s = s.replace(/^>\s?(.+)$/gm, '<blockquote>$1</blockquote>');
+    s = s.replace(/^\s*[-*+]\s+(.+)$/gm, '<li>$1</li>');
+    s = s.replace(/^\s*\d+\.\s+(.+)$/gm, '<li>$1</li>');
+    return s.split(/\n{2,}/).map((block) => {
+      const t = block.trim();
+      if (!t) return '';
+      if (/^<(h\d|li|blockquote|p|ul|ol)\b/i.test(t)) return t;
+      return '<p>' + t.replace(/\n/g, ' ') + '</p>';
+    }).join('');
   }
   function articleText(html) {
     const doc = new DOMParser().parseFromString('<div id="x">' + html + '</div>', 'text/html');
@@ -107,8 +100,238 @@
     if (!blocks.length) blocks = [root.textContent.replace(/\s+/g, ' ').trim()];
     return blocks.filter((b) => b && !BOILER.test(b) && /[a-z]/i.test(b)).map(speakable).filter(Boolean).join(' ');
   }
+  function isSpanish(lang, title) {
+    const l = String(lang || '').toLowerCase();
+    if (l === 'es' || l.startsWith('es-') || l.startsWith('es_')) return true;
+    return /[¡¿]/.test(title || '');
+  }
+  function takeByline(body, author) {
+    let html = body || '';
+    let who = author || '';
+    const m = html.match(/^\s*By\s+([^\n<]+)\s*$/m);
+    if (m) {
+      const name = m[1].replace(/\s+/g, ' ').trim();
+      if (!who || /^staff$/i.test(who)) who = name;
+      html = html.replace(/^\s*By\s+[^\n<]+\s*$/m, '');
+    }
+    if (/^staff$/i.test(who)) who = '';
+    return { html, author: who };
+  }
 
-  /* ---------- script ---------- */
+  /* ---------- article sources ---------- */
+  function feedError(text) {
+    const e = new Error('Feed unavailable. ' + text);
+    e.feed = text;
+    return e;
+  }
+  function parseWriteAs(data) {
+    const posts = (data && data.data && Array.isArray(data.data.posts)) ? data.data.posts : [];
+    return posts.map((p) => {
+      const title = plain(p.title || '');
+      const date = p.created ? new Date(p.created) : null;
+      const rawAuthor = (p.authors && p.authors[0] && p.authors[0].name) || '';
+      const taken = takeByline(p.body || '', rawAuthor);
+      return {
+        id: String(p.id || p.slug || title),
+        title,
+        date: date && !isNaN(date) ? date : null,
+        author: taken.author,
+        html: mdToHtml(taken.html),
+        spanish: isSpanish(p.language, title)
+      };
+    });
+  }
+  function parseFeed(xmlText) {
+    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw feedError('The feed text could not be read as XML.');
+    const items = Array.from(doc.getElementsByTagName('item'));
+    if (!items.length) throw feedError('The feed has no articles.');
+    return items.map((it, i) => {
+      const pick = (tag) => { const el = it.getElementsByTagName(tag)[0]; return el ? el.textContent.trim() : ''; };
+      const ns = (uri, tag) => { const el = it.getElementsByTagNameNS(uri, tag)[0]; return el ? el.textContent.trim() : ''; };
+      const date = new Date(pick('pubDate'));
+      const title = plain(pick('title'));
+      const guid = pick('guid') || pick('link') || ('rss-' + i);
+      const taken = takeByline(ns(NS_CONTENT, 'encoded') || pick('description'), ns(NS_DC, 'creator'));
+      return {
+        id: guid,
+        title,
+        date: isNaN(date) ? null : date,
+        author: taken.author,
+        html: taken.html,
+        spanish: isSpanish('', title)
+      };
+    });
+  }
+  async function loadFeedXml() {
+    if (manualXml) return { xml: manualXml, source: 'saved feed' };
+    let res;
+    try {
+      res = await corsFetch(FEED_URL);
+    } catch (e) {
+      throw feedError(navigator.onLine === false ? 'You appear to be offline.' : 'The request was blocked or the site is down.');
+    }
+    if (!res.ok) throw feedError('The site answered with error ' + res.status + '.');
+    return { xml: await res.text(), source: 'live feed' };
+  }
+  function setCatalog(list, label, status) {
+    const seen = new Set();
+    catalog = [];
+    for (const a of list) {
+      const id = a.id || a.title;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      catalog.push(a);
+      if (catalog.length >= MAX_LIST) break;
+    }
+    catalog.sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0));
+    sourceLabel = label;
+    const keep = new Set(catalog.map((a) => a.id));
+    selected = new Set([...selected].filter((id) => keep.has(id)));
+    if (!userTouched && catalog.length && selected.size === 0) selectLatest(Math.min(5, catalog.length), false);
+    renderList();
+    if (status) $('listStatus').textContent = status;
+  }
+  async function loadFromWriteAs() {
+    const page1 = await corsFetch(WRITEAS_URL + '1');
+    if (!page1.ok) throw new Error('Write.as answered with error ' + page1.status + '.');
+    const first = parseWriteAs(await page1.json());
+    if (!first.length) throw new Error('Write.as returned no articles.');
+    setCatalog(first, 'Fight Back! News (Write.as)', first.length + ' articles loaded. Getting more…');
+    const rest = [];
+    for (let p = 2; p <= WRITEAS_PAGES; p++) rest.push(corsFetch(WRITEAS_URL + p).then(async (res) => {
+      if (!res.ok) throw new Error('page ' + p);
+      return parseWriteAs(await res.json());
+    }));
+    const settled = await Promise.allSettled(rest);
+    const extra = [];
+    let failed = 0;
+    settled.forEach((r) => {
+      if (r.status === 'fulfilled') extra.push(...r.value);
+      else failed++;
+    });
+    setCatalog(first.concat(extra), 'Fight Back! News (Write.as)', '');
+    $('listStatus').textContent = failed
+      ? catalog.length + ' articles from Fight Back! News. Some later pages could not be loaded.'
+      : catalog.length + ' articles from Fight Back! News.';
+  }
+  async function loadFromRss(reason) {
+    const { xml, source } = await loadFeedXml();
+    const items = parseFeed(xml);
+    const note = source === 'saved feed'
+      ? items.length + ' articles from the saved feed.'
+      : items.length + ' articles from the news feed' + (reason ? ' (the longer list was unavailable).' : '.');
+    setCatalog(items, source, note);
+  }
+  async function loadArticles() {
+    $('listStatus').textContent = 'Loading articles…';
+    $('feedAlert').hidden = true;
+    if (manualXml) {
+      try { await loadFromRss(); }
+      catch (e) { showFeedAlert(e.feed || e.message); $('listStatus').textContent = 'Could not read the saved feed.'; }
+      return;
+    }
+    try {
+      await loadFromWriteAs();
+    } catch (e) {
+      try {
+        await loadFromRss(true);
+      } catch (e2) {
+        showFeedAlert(e2.feed || (navigator.onLine === false ? 'You appear to be offline.' : 'The request was blocked or the site is down.'));
+        $('listStatus').textContent = 'Could not load articles.';
+      }
+    }
+  }
+
+  /* ---------- picker ---------- */
+  function shortDate(d) {
+    if (!d) return '';
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function selectedArticles() {
+    return catalog.filter((a) => selected.has(a.id));
+  }
+  function updateCount() {
+    const n = selected.size;
+    $('selectedCount').textContent = n + ' / ' + MAX_SELECT + ' selected';
+    $('clearSel').disabled = building || n === 0;
+    const hint = $('countHint');
+    if (n === MAX_SELECT) { hint.textContent = 'Long build: keep the screen on and this page in front.'; hint.classList.add('warn'); }
+    else { hint.textContent = ''; hint.classList.remove('warn'); }
+    const atCap = n >= MAX_SELECT;
+    document.querySelectorAll('#articleList input[type=checkbox]').forEach((box) => {
+      box.disabled = building || (atCap && !box.checked);
+    });
+  }
+  function renderList() {
+    const q = ($('filter').value || '').trim().toLowerCase();
+    const root = $('articleList');
+    root.innerHTML = '';
+    let shown = 0;
+    catalog.forEach((a) => {
+      const hay = ((a.title || '') + ' ' + shortDate(a.date)).toLowerCase();
+      if (q && hay.indexOf(q) === -1) return;
+      shown++;
+      const label = document.createElement('label');
+      label.className = 'article';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = a.id;
+      box.checked = selected.has(a.id);
+      box.addEventListener('change', () => {
+        userTouched = true;
+        if (box.checked) {
+          if (selected.size >= MAX_SELECT) { box.checked = false; return; }
+          selected.add(a.id);
+        } else {
+          selected.delete(a.id);
+        }
+        updateCount();
+      });
+      const body = document.createElement('span');
+      body.className = 'article-body';
+      const date = document.createElement('span');
+      date.className = 'article-date';
+      date.textContent = shortDate(a.date) || 'No date';
+      body.appendChild(date);
+      if (a.spanish) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = 'Spanish';
+        body.appendChild(badge);
+      }
+      const title = document.createElement('span');
+      title.className = 'article-title';
+      title.textContent = a.title || 'Untitled';
+      body.appendChild(title);
+      label.appendChild(box);
+      label.appendChild(body);
+      root.appendChild(label);
+    });
+    if (!catalog.length) {
+      // keep status on the listStatus line
+    } else if (q && shown === 0) {
+      const p = document.createElement('p');
+      p.className = 'hint empty';
+      p.textContent = 'No titles match that filter.';
+      root.appendChild(p);
+    }
+    updateCount();
+  }
+  function selectLatest(n, fromUser) {
+    if (!catalog.length) return;
+    if (fromUser) userTouched = true;
+    const take = Math.min(n, MAX_SELECT, catalog.length);
+    selected = new Set(catalog.slice(0, take).map((a) => a.id));
+    renderList();
+  }
+  $('latest3').addEventListener('click', () => selectLatest(3, true));
+  $('latest5').addEventListener('click', () => selectLatest(5, true));
+  $('latest10').addEventListener('click', () => selectLatest(10, true));
+  $('clearSel').addEventListener('click', () => { userTouched = true; selected = new Set(); renderList(); });
+  $('filter').addEventListener('input', renderList);
+
+  /* ---------- script / filenames / tags ---------- */
   function longDate(d, withYear) {
     const o = { weekday: 'long', month: 'long', day: 'numeric' };
     if (withYear) o.year = 'numeric';
@@ -131,9 +354,47 @@
     parts.push({ kind: 'silence', seconds: 1 });
     return parts;
   }
-  function fileName(d) {
+  function isoDay(d) {
     const p = (x) => String(x).padStart(2, '0');
-    return 'fightback-digest-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.mp3';
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function safeName(s) {
+    return String(s || '')
+      .replace(/[\/\\:*?"<>|]/g, ' ')
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function fileName(d, articles) {
+    const day = isoDay(d);
+    const list = articles || [];
+    const n = list.length;
+    if (n === 1) {
+      let title = safeName(list[0].title || 'Untitled');
+      if (title.length > 60) {
+        const cut = title.slice(0, 60);
+        title = (cut.replace(/\s+\S*$/, '') || cut).trim();
+      }
+      return safeName('Fight Back News - ' + day + ' - ' + title) + '.mp3';
+    }
+    return 'Fight Back News - ' + day + ' (' + n + ' articles).mp3';
+  }
+  function tagTitle(articles, today) {
+    if (articles.length === 1) return articles[0].title || 'Untitled';
+    const when = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    return 'Fight Back! News Digest — ' + when + ' (' + articles.length + ' articles)';
+  }
+  function loadCover() {
+    if (coverBytes) return Promise.resolve(coverBytes);
+    if (coverPromise) return coverPromise;
+    coverPromise = fetch('cover.jpg').then((res) => {
+      if (!res.ok) return null;
+      return res.arrayBuffer();
+    }).then((buf) => {
+      coverBytes = buf ? new Uint8Array(buf) : null;
+      return coverBytes;
+    }).catch(() => { coverBytes = null; return null; });
+    return coverPromise;
   }
 
   /* ---------- wake lock ---------- */
@@ -177,10 +438,12 @@
     const li = $('log').children[i];
     if (li) li.className = state;
   }
+  const PICKER_CONTROLS = ['latest3', 'latest5', 'latest10', 'filter', 'clearSel', 'build'];
   function setBuilding(on) {
     building = on;
-    $('build').disabled = on;
-    document.querySelectorAll('input[name=count]').forEach((r) => { r.disabled = on; });
+    PICKER_CONTROLS.forEach((id) => { $(id).disabled = on; });
+    if (!on) updateCount();
+    else document.querySelectorAll('#articleList input[type=checkbox]').forEach((box) => { box.disabled = true; });
     $('cancel').hidden = !on;
   }
   function showFeedAlert(text) {
@@ -192,6 +455,12 @@
   /* ---------- build ---------- */
   async function build() {
     if (building) return;
+    const articles = selectedArticles();
+    if (!articles.length) {
+      $('countHint').textContent = 'Select at least one article, or tap Latest 3, 5, or 10.';
+      $('countHint').classList.remove('warn');
+      return;
+    }
     cancelRequested = false;
     setBuilding(true);
     $('feedAlert').hidden = true;
@@ -205,11 +474,6 @@
 
     const chunks = [];
     try {
-      setStatus('Getting the latest articles...');
-      const { xml, source } = await loadFeedXml();
-      const all = parseFeed(xml);
-      const articles = all.slice(0, count());
-      if (cancelRequested) throw new Error('cancelled');
       logItems(articles);
       const today = new Date();
       const script = makeScript(articles, today);
@@ -262,15 +526,24 @@
       await speech.ask({ type: 'end' });
       if (cancelRequested) throw new Error('cancelled');
 
-      const blob = new Blob(chunks, { type: 'audio/mpeg' });
+      const cover = await loadCover();
+      const id3 = self.Id3.tag({
+        title: tagTitle(articles, today),
+        artist: 'Fight Back! News',
+        albumArtist: 'Fight Back! News',
+        album: 'Fight Back! News Digest',
+        year: String(today.getFullYear()),
+        cover: cover
+      });
+      const blob = new Blob([id3, ...chunks], { type: 'audio/mpeg' });
       chunks.length = 0;
       if (lastUrl) URL.revokeObjectURL(lastUrl);
       lastUrl = URL.createObjectURL(blob);
-      const name = fileName(today);
+      const name = fileName(today, articles);
       $('preview').src = lastUrl;
       $('download').href = lastUrl;
       $('download').setAttribute('download', name);
-      $('outName').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + ' MB · from the ' + source;
+      $('outName').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + ' MB · from the ' + sourceLabel;
       $('outBox').hidden = false;
       setProgress(1, 'built in ' + fmtTime((performance.now() - t0) / 1000));
       setStatus('Done. ' + articles.length + ' articles.');
@@ -309,9 +582,12 @@
   /* ---------- saved feed fallback ---------- */
   function useManual(xml, label) {
     try {
-      const n = parseFeed(xml).length;
+      const items = parseFeed(xml);
       manualXml = xml;
-      $('manualHint').textContent = 'Using ' + label + ': ' + n + ' articles found. Tap Build.';
+      userTouched = false;
+      selected = new Set();
+      setCatalog(items, 'saved feed', 'Using ' + label + ': ' + items.length + ' articles found. Tap Build.');
+      $('manualHint').textContent = 'Using ' + label + ': ' + items.length + ' articles found. Tap Build.';
       $('clearManual').hidden = false;
       $('feedAlert').hidden = true;
     } catch (e) {
@@ -325,11 +601,14 @@
   });
   $('feedPaste').addEventListener('input', (e) => {
     const v = e.target.value.trim();
-    if (v.length > 50) useManual(v, 'the pasted feed'); else if (!v) { manualXml = null; $('manualHint').textContent = ''; }
+    if (v.length > 50) useManual(v, 'the pasted feed');
+    else if (!v) { /* wait for a real paste */ }
   });
   $('clearManual').addEventListener('click', () => {
     manualXml = null; $('feedFile').value = ''; $('feedPaste').value = '';
-    $('manualHint').textContent = 'Back to the live feed.'; $('clearManual').hidden = true;
+    $('manualHint').textContent = 'Back to the live list.'; $('clearManual').hidden = true;
+    userTouched = false; selected = new Set();
+    loadArticles();
   });
 
   /* ---------- offline shell + updates ---------- */
@@ -350,6 +629,12 @@
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && !building) { reloaded = true; location.reload(); } });
   }
 
+  try { if (localStorage.getItem('fbdigest-built')) $('firstNote').hidden = true; } catch (e) { /* private mode */ }
+  loadCover();
+  loadArticles();
+
   // Exposed for automated checks only; no effect on normal use.
-  self.__digestTest = { articleText, makeScript, parseFeed, fileName };
+  self.__digestTest = { articleText, makeScript, parseFeed, parseWriteAs, mdToHtml, fileName, tagTitle, safeName, isSpanish };
+  Object.defineProperty(self.__digestTest, 'catalog', { get: () => catalog });
+  Object.defineProperty(self.__digestTest, 'selected', { get: () => selectedArticles() });
 })();
