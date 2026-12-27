@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://fightbacknews.org https://write.as; media-src 'self' blob:; img-src 'self' data:; style-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,11 +16,34 @@
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body>
 <main>
-  <h1>Fight Back! Digest</h1>
+  <header class="masthead">
+    <div class="logo-slot">
+      <img class="fb-logo logo-default" src="icons/fbn-logo.png" alt="Fight Back! News" width="500" height="77">
+      <img class="fb-logo logo-matrix" src="icons/fbn-logo-matrix.png" alt="Fight Back! News" width="500" height="77">
+      <img class="fb-logo logo-osrs" src="icons/fbn-logo-osrs.png" alt="Fight Back! News" width="500" height="77">
+      <img class="fb-logo logo-mark" src="icons/fbn-logo-light.png" alt="Fight Back! News" width="500" height="77">
+    </div>
+    <h1>Fight Back! Digest</h1>
+  </header>
   <p class="sub">Articles from Fight Back! News, read aloud as one MP3.</p>
+
+  <section class="settings" id="settings" aria-labelledby="h-settings">
+    <h2 id="h-settings">Settings</h2>
+    <label class="block" for="themeSelect">Theme</label>
+    <select id="themeSelect">
+      <option value="default">Default</option>
+      <option value="snes">SNES 8-bit</option>
+      <option value="matrix">Matrix Hacker</option>
+      <option value="osrs">RuneScape 2007</option>
+      <option value="ios6">Old iPhone</option>
+      <option value="aero">Glass Aero</option>
+      <option value="win95">Windows 95</option>
+    </select>
+  </section>
 
   <div id="update" class="update" hidden role="status">
     <span>A new version is ready.</span>
@@ -52,8 +76,18 @@
   </div>
   <div id="articleList" class="article-list" role="group" aria-labelledby="h-pick"></div>
 
+  <div class="voice-box">
+    <label class="block" for="voiceSelect">Voice</label>
+    <select id="voiceSelect" aria-describedby="voiceHint">
+      <option value="kokoro-af_heart">Kokoro — Female (af_heart)</option>
+      <option value="kokoro-am_michael">Kokoro — Male (am_michael)</option>
+      <option value="piper-ljspeech">Piper — Fast / light (fallback)</option>
+    </select>
+    <p id="voiceHint" class="hint small">Kokoro sounds more natural; Piper is faster and uses less memory. If Kokoro fails to load, Piper is used automatically.</p>
+  </div>
+
   <p><button id="build" class="wide" type="button">Build digest</button></p>
-  <p id="firstNote" class="hint small">The first build downloads the voice (about 95 MB) once. Use Wi-Fi and keep the screen on. After that, the voice stays on this phone.</p>
+  <p id="firstNote" class="hint small">The first build downloads the voice (about 125 MB) once. Use Wi-Fi and keep the screen on. After that, the voice stays on this phone.</p>
 
   <section id="progressBox" hidden aria-label="Build progress">
     <p id="status" role="status" aria-live="polite"></p>
@@ -83,7 +117,7 @@
 
   <footer>
     Runs on your phone: no server, no tracking. The article list is fetched from Fight Back! News (hosted on Write.as), which sees your IP like any visit. If that list cannot be reached, the app tries the Fight Back! News RSS feed, or you can paste or upload a saved feed.
-    Voice: Piper, LJSpeech (public domain data). <a href="LICENSES.txt">Licences</a>.
+    Voices: Kokoro-82M (Apache 2.0) and Piper LJSpeech (public domain data). <a href="LICENSES.txt">Licences</a>.
   </footer>
 </main>
 <script src="speech.js"></script>

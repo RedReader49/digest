@@ -15,16 +15,18 @@ p { margin: 8px 0; }
 .small { font-size: .85rem; }
 .hint.warn { font-weight: 600; opacity: 1; }
 fieldset { border: 0; padding: 0; margin: 0; }
-button, .button, input, textarea { font-size: 17px; }
+button, .button, input, select, textarea { font-size: 17px; }
 button, .button { min-height: 44px; padding: 8px 16px; }
 .wide { width: 100%; }
 .button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .quick button { flex: 1 1 6.5rem; }
 .pick-bar { margin: 8px 0; }
-.pick-bar input[type=search] {
+.pick-bar input[type=search],
+.voice-box select {
   width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px;
 }
+.voice-box { margin: 12px 0 16px; }
 .pick-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pick-meta p { margin: 0; }
 .article-list .empty { padding: 10px 8px; }
@@ -85,3 +87,968 @@ table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 12px 0
 td, th { border-bottom: 1px solid rgba(128,128,128,.4); padding: 6px 4px; text-align: left; vertical-align: top; }
 pre { font-size: .75rem; white-space: pre-wrap; opacity: .8; }
 [hidden] { display: none !important; }
+
+
+/* ---------- Settings (all themes) ---------- */
+.settings { margin: 12px 0 8px; }
+.settings h2 { margin-top: 12px; }
+.settings select {
+  width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px;
+}
+
+/* =====================================================================
+   Optional looks. Scoped so Default stays the existing clean Digest.
+   Pure CSS and inline SVG only. No web fonts, no outside requests.
+   ===================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] *,
+  html[data-theme] *::before,
+  html[data-theme] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ===== SNES 8-bit ===== */
+html[data-theme="snes"] { color-scheme: dark; }
+html[data-theme="snes"] body {
+  font-family: "Courier New", Courier, monospace;
+  color: #fff;
+  background-color: #0b0a3a;
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(120,90,255,.35), transparent 40%),
+    radial-gradient(circle at 85% 80%, rgba(255,60,160,.22), transparent 42%),
+    linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+  background-size: auto, auto, 8px 8px, 8px 8px;
+}
+html[data-theme="snes"] main { padding-top: 18px; }
+html[data-theme="snes"] h1 {
+  margin: 8px 4px 12px;
+  padding: 14px 10px 12px;
+  text-align: center;
+  font-size: 1.35rem;
+  line-height: 1.3;
+  color: #ffe14d;
+  background: linear-gradient(#3b2fc4, #241a8c);
+  border: 4px solid #ffd84a;
+  box-shadow:
+    0 -4px 0 0 #120a3a, 0 4px 0 0 #120a3a, -4px 0 0 0 #120a3a, 4px 0 0 0 #120a3a,
+    inset 0 0 0 4px #6a55ff, inset 0 -4px 0 4px #1a1268;
+  text-shadow: 3px 3px 0 #7a1d00, -2px 0 0 #120a3a, 0 -2px 0 #120a3a, 2px 0 0 #120a3a, 0 2px 0 #120a3a;
+}
+html[data-theme="snes"] .sub { text-align: center; color: #c9c4ff; opacity: 1; font-weight: 700; }
+html[data-theme="snes"] h2 {
+  color: #ffe14d;
+  text-transform: uppercase;
+  text-shadow: 2px 2px 0 #120a3a;
+  letter-spacing: .4px;
+}
+html[data-theme="snes"] .hint,
+html[data-theme="snes"] .small,
+html[data-theme="snes"] footer { color: #c9c4ff; opacity: 1; }
+html[data-theme="snes"] a { color: #9fd0ff; }
+html[data-theme="snes"] .settings,
+html[data-theme="snes"] .voice-box,
+html[data-theme="snes"] .quick,
+html[data-theme="snes"] #progressBox,
+html[data-theme="snes"] #outBox,
+html[data-theme="snes"] details {
+  padding: 12px;
+  background: #1d1870;
+  border: 4px solid #e8e4ff;
+  box-shadow:
+    0 -4px 0 0 #07051f, 0 4px 0 0 #07051f, -4px 0 0 0 #07051f, 4px 0 0 0 #07051f,
+    inset 0 0 0 3px #4a3ad0;
+}
+html[data-theme="snes"] .quick { margin: 8px 0; }
+html[data-theme="snes"] button,
+html[data-theme="snes"] .button {
+  border-radius: 0;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(#ff5a6e, #d81f3c 60%, #a8122c);
+  border: 3px solid #2a0610;
+  box-shadow: inset 0 4px 0 #ff9aa8, inset 0 -4px 0 #7c0c20, 4px 4px 0 #07051f;
+  text-shadow: 2px 2px 0 #6e0a1c;
+}
+html[data-theme="snes"] button:disabled { opacity: .55; }
+html[data-theme="snes"] #build,
+html[data-theme="snes"] #download {
+  color: #06301a;
+  background: linear-gradient(#7dff9e, #22d463 55%, #12a347);
+  border: 4px solid #06301a;
+  box-shadow: inset 0 4px 0 #c8ffd8, inset 0 -5px 0 #0c7a34, 0 5px 0 #07051f;
+  text-shadow: 1px 1px 0 rgba(255,255,255,.45);
+  min-height: 56px;
+  font-size: 1.1rem;
+}
+html[data-theme="snes"] input[type=search],
+html[data-theme="snes"] select,
+html[data-theme="snes"] textarea {
+  color: #fff;
+  background: #0e0b45;
+  border: 3px solid #8f86ff;
+  border-radius: 0;
+  box-shadow: inset 3px 3px 0 #05031f, 3px 3px 0 #07051f;
+  font-weight: 700;
+}
+html[data-theme="snes"] select option { color: #fff; background: #0e0b45; }
+html[data-theme="snes"] .article-list {
+  background: #14105a;
+  border: 4px solid #e8e4ff;
+  box-shadow: 0 4px 0 #07051f, inset 3px 3px 0 #0a0836;
+}
+html[data-theme="snes"] .article {
+  background: #14105a;
+  border-bottom: 3px solid #3d34a8;
+  color: #fff;
+}
+html[data-theme="snes"] .article:has(input:checked) {
+  background: #1f2a9a;
+  box-shadow: inset 0 0 0 3px #6f8cff;
+}
+html[data-theme="snes"] .article-date { color: #9fd0ff; opacity: 1; font-weight: 700; }
+html[data-theme="snes"] .article-title { color: #fff; font-weight: 700; }
+html[data-theme="snes"] .article input { accent-color: #19c463; width: 26px; height: 26px; }
+html[data-theme="snes"] .badge {
+  color: #06301a;
+  background: #7dffb0;
+  border: 2px solid #b6ffd4;
+  border-radius: 0;
+  opacity: 1;
+  font-weight: 700;
+}
+html[data-theme="snes"] #selectedCount { color: #7dffb0; font-weight: 700; }
+html[data-theme="snes"] progress { accent-color: #22d463; height: 22px; }
+html[data-theme="snes"] #status { color: #7dffb0; font-weight: 700; }
+html[data-theme="snes"] audio {
+  background: #07051f;
+  border: 3px solid #4a3ad0;
+  border-radius: 0;
+}
+html[data-theme="snes"] .alert,
+html[data-theme="snes"] .update {
+  background: #07051f;
+  border: 3px solid #ffd84a;
+  color: #ffe14d;
+  padding: 10px;
+}
+html[data-theme="snes"] summary { color: #ffe14d; font-weight: 700; }
+html[data-theme="snes"] label { color: #ffe14d; font-weight: 700; }
+
+/* ===== Matrix Hacker ===== */
+html[data-theme="matrix"] { color-scheme: dark; }
+html[data-theme="matrix"] body {
+  font-family: "Courier New", Courier, monospace;
+  color: #00ff41;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(0,255,65,.10), transparent 65%),
+    #030804;
+}
+html[data-theme="matrix"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: .55;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='390' height='844'><g font-family='Courier New, monospace' font-size='13' fill='%2300ff41'><text x='6' y='30' opacity='.9'>1</text><text x='6' y='46' opacity='.6'>0</text><text x='6' y='62' opacity='.4'>1</text><text x='6' y='78' opacity='.25'>0</text><text x='6' y='94' opacity='.12'>1</text><text x='372' y='120' opacity='.9'>0</text><text x='372' y='136' opacity='.6'>1</text><text x='372' y='152' opacity='.35'>1</text><text x='372' y='168' opacity='.18'>0</text><text x='6' y='420' opacity='.8'>0</text><text x='6' y='436' opacity='.5'>1</text><text x='6' y='452' opacity='.3'>0</text><text x='6' y='468' opacity='.15'>1</text><text x='372' y='560' opacity='.85'>1</text><text x='372' y='576' opacity='.55'>0</text><text x='372' y='592' opacity='.3'>1</text><text x='372' y='608' opacity='.12'>0</text><text x='6' y='760' opacity='.8'>1</text><text x='6' y='776' opacity='.5'>0</text><text x='6' y='792' opacity='.25'>1</text><text x='372' y='800' opacity='.7'>0</text><text x='372' y='816' opacity='.4'>1</text></g></svg>");
+  background-repeat: repeat-y;
+}
+html[data-theme="matrix"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.22) 2px 4px);
+}
+html[data-theme="matrix"] main {
+  position: relative;
+  z-index: 1;
+  border: 1px solid rgba(0,255,65,.75);
+  box-shadow: 0 0 0 4px #030804, 0 0 0 5px rgba(0,255,65,.35), 0 0 18px rgba(0,255,65,.35), inset 0 0 24px rgba(0,255,65,.08);
+  background: rgba(2,10,4,.88);
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+html[data-theme="matrix"] h1 {
+  text-align: center;
+  letter-spacing: 0;
+  font-size: 1.35rem;
+  white-space: nowrap;
+  text-shadow: 0 0 6px #00ff41, 0 0 14px rgba(0,255,65,.6);
+  border-bottom: 1px dashed rgba(0,255,65,.5);
+  padding-bottom: 10px;
+}
+html[data-theme="matrix"] h1::before { content: "[ "; }
+html[data-theme="matrix"] h1::after { content: " ]"; }
+html[data-theme="matrix"] .sub { color: #9dffb5; opacity: 1; }
+html[data-theme="matrix"] .sub::before { content: "> "; color: #00ff41; }
+html[data-theme="matrix"] h2 {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-shadow: 0 0 6px rgba(0,255,65,.7);
+}
+html[data-theme="matrix"] h2::before { content: "// "; }
+html[data-theme="matrix"] .hint,
+html[data-theme="matrix"] .small,
+html[data-theme="matrix"] footer { color: #9dffb5; opacity: 1; }
+html[data-theme="matrix"] a { color: #7dff9f; }
+html[data-theme="matrix"] .settings,
+html[data-theme="matrix"] .voice-box,
+html[data-theme="matrix"] #progressBox,
+html[data-theme="matrix"] #outBox,
+html[data-theme="matrix"] details {
+  border: 1px solid rgba(0,255,65,.45);
+  background: rgba(0,40,12,.35);
+  padding: 12px;
+}
+html[data-theme="matrix"] button,
+html[data-theme="matrix"] .button {
+  color: #00ff41;
+  background: transparent;
+  border: 1px solid #00ff41;
+  border-radius: 0;
+  font-weight: 700;
+  letter-spacing: .5px;
+  text-shadow: 0 0 5px rgba(0,255,65,.7);
+}
+html[data-theme="matrix"] button:disabled { opacity: .45; }
+html[data-theme="matrix"] #build,
+html[data-theme="matrix"] #download {
+  color: #021a08;
+  background: #00ff41;
+  border: 1px solid #9dffb5;
+  box-shadow: 0 0 16px rgba(0,255,65,.65);
+  text-shadow: none;
+  min-height: 52px;
+}
+html[data-theme="matrix"] input[type=search],
+html[data-theme="matrix"] select,
+html[data-theme="matrix"] textarea {
+  color: #00ff41;
+  background: #020a04;
+  border: 1px solid #00ff41;
+  border-radius: 0;
+  text-shadow: 0 0 5px rgba(0,255,65,.7);
+}
+html[data-theme="matrix"] select option { color: #00ff41; background: #020a04; }
+html[data-theme="matrix"] .article-list {
+  border: 1px solid rgba(0,255,65,.45);
+  background: #020a04;
+}
+html[data-theme="matrix"] .article {
+  border-bottom: 1px dotted rgba(0,255,65,.35);
+  color: #b8ffc9;
+}
+html[data-theme="matrix"] .article:has(input:checked) .article-title {
+  color: #00ff41;
+  text-shadow: 0 0 5px rgba(0,255,65,.6);
+}
+html[data-theme="matrix"] .article-date { color: #6fdc8c; opacity: 1; }
+html[data-theme="matrix"] .article input { accent-color: #00ff41; }
+html[data-theme="matrix"] .badge {
+  color: #00ff41;
+  border-color: #00ff41;
+  border-radius: 0;
+  opacity: 1;
+}
+html[data-theme="matrix"] #selectedCount { color: #9dffb5; }
+html[data-theme="matrix"] progress { accent-color: #00ff41; }
+html[data-theme="matrix"] #status { color: #9dffb5; }
+html[data-theme="matrix"] audio { filter: none; outline: 1px solid rgba(0,255,65,.45); background: #020a04; }
+html[data-theme="matrix"] .alert,
+html[data-theme="matrix"] .update { border: 1px solid #00ff41; padding: 8px 10px; background: #020a04; }
+html[data-theme="matrix"] summary,
+html[data-theme="matrix"] label { color: #00ff41; }
+html[data-theme="matrix"] input[type=file] { color: #9dffb5; }
+
+/* ===== RuneScape 2007 ===== */
+html[data-theme="osrs"] { color-scheme: dark; }
+html[data-theme="osrs"] body {
+  font-family: Verdana, Tahoma, Geneva, sans-serif;
+  color: #e8dcb8;
+  background-color: #2b241b;
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0 0.13  0 0 0 0.55 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse at 50% 30%, #4a3f30, #241e16 80%);
+}
+html[data-theme="osrs"] main {
+  background-color: #3e3529;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.24  0 0 0 0 0.16  0 0 0 0.5 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
+  border: 3px solid #1c1710;
+  outline: 3px solid #5a4a34;
+  outline-offset: -6px;
+  box-shadow: inset 0 0 0 6px #2a231a, inset 0 0 0 8px #6b5a40;
+  margin-top: 10px;
+  margin-bottom: 16px;
+  padding: 22px 18px 28px;
+}
+html[data-theme="osrs"] h1 {
+  margin: 4px 0 8px;
+  padding: 10px 8px;
+  text-align: center;
+  font-family: Georgia, "Times New Roman", serif;
+  color: #ffff00;
+  text-shadow: 1px 1px 0 #000, 2px 2px 0 rgba(0,0,0,.6);
+  background: linear-gradient(#4d4233, #3a3126);
+  border-top: 2px solid #6b5a40; border-left: 2px solid #6b5a40;
+  border-right: 2px solid #1c1710; border-bottom: 2px solid #1c1710;
+}
+html[data-theme="osrs"] .sub { text-align: center; color: #ff981f; opacity: 1; text-shadow: 1px 1px 0 #000; }
+html[data-theme="osrs"] h2 { color: #ff981f; text-shadow: 1px 1px 0 #000; }
+html[data-theme="osrs"] .hint,
+html[data-theme="osrs"] .small,
+html[data-theme="osrs"] footer { color: #e8dcb8; opacity: 1; text-shadow: 1px 1px 0 #000; }
+html[data-theme="osrs"] a { color: #ffff00; }
+html[data-theme="osrs"] .settings,
+html[data-theme="osrs"] .voice-box,
+html[data-theme="osrs"] #progressBox,
+html[data-theme="osrs"] #outBox,
+html[data-theme="osrs"] details {
+  background: #494034;
+  border-top: 2px solid #1f1a13; border-left: 2px solid #1f1a13;
+  border-right: 2px solid #6e6048; border-bottom: 2px solid #6e6048;
+  box-shadow: inset 1px 1px 0 #2c261d, inset -1px -1px 0 #574b39;
+  padding: 10px;
+}
+html[data-theme="osrs"] button,
+html[data-theme="osrs"] .button {
+  border-radius: 0;
+  font-weight: 700;
+  color: #ffff00;
+  text-shadow: 1px 1px 0 #000;
+  background: linear-gradient(#8e3b2b, #6a281c 55%, #531d14);
+  border-top: 2px solid #b5654c; border-left: 2px solid #b5654c;
+  border-right: 2px solid #2a0e08; border-bottom: 2px solid #2a0e08;
+  box-shadow: inset 1px 1px 0 rgba(255,200,160,.25);
+}
+html[data-theme="osrs"] button:disabled { opacity: .55; }
+html[data-theme="osrs"] #build,
+html[data-theme="osrs"] #download {
+  min-height: 54px;
+  font-size: 1.1rem;
+  background: linear-gradient(#9a4230, #74291c 55%, #561c12);
+  border-top-width: 3px; border-left-width: 3px; border-right-width: 3px; border-bottom-width: 3px;
+}
+html[data-theme="osrs"] input[type=search],
+html[data-theme="osrs"] select,
+html[data-theme="osrs"] textarea {
+  color: #fff3c4;
+  background: #2f2820;
+  border-radius: 0;
+  border-top: 2px solid #1a150e; border-left: 2px solid #1a150e;
+  border-right: 2px solid #6e6048; border-bottom: 2px solid #6e6048;
+}
+html[data-theme="osrs"] select option { color: #fff3c4; background: #2f2820; }
+html[data-theme="osrs"] .article-list {
+  background-color: #d4c39c;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.05 0.12' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.34  0 0 0 0 0.18  0 0 0 0.35 0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
+  border-top: 2px solid #1f1a13; border-left: 2px solid #1f1a13;
+  border-right: 2px solid #efe2bd; border-bottom: 2px solid #efe2bd;
+  color: #1e1408;
+}
+html[data-theme="osrs"] .article { border-bottom: 1px solid rgba(80,60,30,.45); color: #1e1408; }
+html[data-theme="osrs"] .article:has(input:checked) { background: rgba(120,80,30,.18); }
+html[data-theme="osrs"] .article-date { color: #5a3a16; opacity: 1; font-weight: 700; }
+html[data-theme="osrs"] .article-title { color: #1e1408; font-weight: 700; }
+html[data-theme="osrs"] .article:has(input:checked) .article-title { color: #6e1208; }
+html[data-theme="osrs"] .article input { accent-color: #6e1208; }
+html[data-theme="osrs"] .article .empty,
+html[data-theme="osrs"] .article-list .empty { color: #1e1408; opacity: 1; }
+html[data-theme="osrs"] .badge {
+  color: #6e1208;
+  border-color: #6e1208;
+  opacity: 1;
+  font-weight: 700;
+}
+html[data-theme="osrs"] #selectedCount { color: #ffff00; text-shadow: 1px 1px 0 #000; }
+html[data-theme="osrs"] progress { accent-color: #ff981f; }
+html[data-theme="osrs"] label,
+html[data-theme="osrs"] summary { color: #ffff00; text-shadow: 1px 1px 0 #000; }
+html[data-theme="osrs"] .alert,
+html[data-theme="osrs"] .update {
+  background: #c9b78f;
+  color: #2a1d0c;
+  padding: 8px 10px;
+  border-top: 2px solid #1f1a13; border-left: 2px solid #1f1a13;
+  border-right: 2px solid #efe2bd; border-bottom: 2px solid #efe2bd;
+}
+html[data-theme="osrs"] audio { background: #2f2820; }
+
+/* ===== Old iPhone ===== */
+html[data-theme="ios6"] { color-scheme: light; }
+html[data-theme="ios6"] body {
+  font-family: Helvetica, Arial, sans-serif;
+  color: #000;
+  background-color: #c5ccd4;
+  background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 1px, rgba(0,0,0,.04) 1px 2px, transparent 2px 4px);
+}
+html[data-theme="ios6"] main { padding-top: 0; padding-left: 10px; padding-right: 10px; }
+html[data-theme="ios6"] h1 {
+  margin: 0 -10px 12px;
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 1.25rem;
+  color: #fff;
+  text-shadow: 0 -1px 0 rgba(0,0,0,.55);
+  background:
+    linear-gradient(rgba(255,255,255,.45), rgba(255,255,255,.08) 49%, rgba(0,0,0,.06) 50%, rgba(0,0,0,.12)),
+    linear-gradient(#b9c4d4, #7f8ea6 50%, #6d7d97 51%, #8b9ab2);
+  border-bottom: 1px solid #2d3642;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 1px 3px rgba(0,0,0,.35);
+}
+html[data-theme="ios6"] .sub { text-align: center; color: #3f4a5c; opacity: 1; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+html[data-theme="ios6"] h2 {
+  font-size: .95rem;
+  color: #4c566c;
+  text-shadow: 0 1px 0 #fff;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+}
+html[data-theme="ios6"] .hint,
+html[data-theme="ios6"] .small,
+html[data-theme="ios6"] footer { color: #3f4a5c; opacity: 1; }
+html[data-theme="ios6"] a { color: #385487; }
+html[data-theme="ios6"] .settings,
+html[data-theme="ios6"] .voice-box,
+html[data-theme="ios6"] #progressBox,
+html[data-theme="ios6"] #outBox,
+html[data-theme="ios6"] details {
+  background: #fff;
+  border: 1px solid #a9b0ba;
+  border-radius: 10px;
+  box-shadow: 0 1px 0 rgba(255,255,255,.8), 0 1px 2px rgba(0,0,0,.08);
+  padding: 8px 12px 12px;
+}
+html[data-theme="ios6"] .settings h2,
+html[data-theme="ios6"] .voice-box label { margin-top: 6px; }
+html[data-theme="ios6"] button,
+html[data-theme="ios6"] .button {
+  border-radius: 8px;
+  font-weight: 700;
+  color: #1a2a44;
+  background: linear-gradient(#ffffff, #e6e9ee);
+  border: 1px solid #8e98a6;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 1px rgba(0,0,0,.15);
+}
+html[data-theme="ios6"] button:disabled { opacity: .5; }
+html[data-theme="ios6"] #build,
+html[data-theme="ios6"] #download {
+  min-height: 52px;
+  font-size: 1.15rem;
+  color: #fff;
+  text-shadow: 0 -1px 0 rgba(0,0,0,.35);
+  border-radius: 10px;
+  border: 1px solid #2c6b12;
+  background:
+    linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,.12) 48%, rgba(255,255,255,0) 50%, rgba(0,0,0,.08)),
+    linear-gradient(#8fdc4e, #55b524 50%, #3f9a14 51%, #5cbd2a);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 1px 2px rgba(0,0,0,.3);
+}
+html[data-theme="ios6"] input[type=search],
+html[data-theme="ios6"] select,
+html[data-theme="ios6"] textarea {
+  color: #1a2a44;
+  background: #fff;
+  border: 1px solid #a9b0ba;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.08);
+}
+html[data-theme="ios6"] select { color: #385487; font-weight: 700; }
+html[data-theme="ios6"] .article-list {
+  background: #fff;
+  border: 1px solid #a9b0ba;
+  border-radius: 10px;
+  overflow: auto;
+}
+html[data-theme="ios6"] .article {
+  border-top: 1px solid #d0d4da;
+  border-bottom: 0;
+  background: linear-gradient(#fff, #f7f8fa);
+}
+html[data-theme="ios6"] .article:first-child { border-top: 0; }
+html[data-theme="ios6"] .article-date { color: #5c6570; opacity: 1; }
+html[data-theme="ios6"] .article-title { color: #000; font-weight: 700; }
+html[data-theme="ios6"] .article input { accent-color: #2f7bea; width: 26px; height: 26px; }
+html[data-theme="ios6"] .badge {
+  color: #385487;
+  border-color: #8aa0c4;
+  border-radius: 8px;
+  opacity: 1;
+  background: #eef3fb;
+}
+html[data-theme="ios6"] #selectedCount { color: #4c566c; }
+html[data-theme="ios6"] progress { accent-color: #3f9a14; }
+html[data-theme="ios6"] label { color: #1a2a44; font-weight: 700; }
+html[data-theme="ios6"] .alert,
+html[data-theme="ios6"] .update {
+  background: rgba(255,255,255,.85);
+  border: 1px solid #a9b0ba;
+  border-radius: 10px;
+  border-left-width: 1px;
+}
+html[data-theme="ios6"] audio { border-radius: 10px; }
+
+/* ===== Glass Aero ===== */
+html[data-theme="aero"] { color-scheme: light; }
+html[data-theme="aero"] body {
+  font-family: "Segoe UI", Selawik, Tahoma, sans-serif;
+  color: #f4fbff;
+  background-color: #063a4a;
+  background-image:
+    radial-gradient(ellipse 70% 40% at 15% 20%, rgba(80,255,210,.55), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 90% 35%, rgba(40,140,255,.6), transparent 60%),
+    radial-gradient(ellipse 80% 40% at 50% 95%, rgba(20,200,140,.5), transparent 60%),
+    radial-gradient(ellipse 50% 30% at 70% 70%, rgba(160,90,255,.35), transparent 60%),
+    linear-gradient(160deg, #0a5f78, #07304f 55%, #05202e);
+  background-attachment: fixed;
+}
+html[data-theme="aero"] main {
+  margin-top: 12px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  padding: 12px 12px 20px;
+  background: linear-gradient(rgba(255,255,255,.42), rgba(210,240,255,.22) 40%, rgba(160,210,235,.28));
+  border: 1px solid rgba(0,0,0,.45);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), inset 0 1px 0 rgba(255,255,255,.8), 0 10px 30px rgba(0,0,0,.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+html[data-theme="aero"] h1 {
+  margin-top: 0;
+  padding: 10px 12px;
+  font-weight: 400;
+  color: #fff;
+  text-shadow: 0 0 6px rgba(255,255,255,.9), 0 0 12px rgba(120,200,255,.8), 0 1px 1px rgba(0,20,40,.6);
+  background: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.05) 50%, rgba(255,255,255,.12));
+  border-radius: 4px;
+}
+html[data-theme="aero"] .sub { color: #f4fbff; opacity: 1; text-shadow: 0 1px 2px rgba(0,20,40,.8); }
+html[data-theme="aero"] h2 { font-weight: 600; color: #f4fbff; text-shadow: 0 1px 2px rgba(0,20,40,.75); }
+html[data-theme="aero"] .settings h2,
+html[data-theme="aero"] .voice-box label,
+html[data-theme="aero"] #outBox h2,
+html[data-theme="aero"] details h2 { color: #08324f; text-shadow: none; }
+html[data-theme="aero"] .hint,
+html[data-theme="aero"] .small { color: #f4fbff; opacity: 1; text-shadow: 0 1px 2px rgba(0,20,40,.75); }
+html[data-theme="aero"] .settings .hint,
+html[data-theme="aero"] .voice-box .hint,
+html[data-theme="aero"] #progressBox .hint,
+html[data-theme="aero"] #progressBox .small,
+html[data-theme="aero"] #outBox .small,
+html[data-theme="aero"] details .hint { color: #12344c; text-shadow: none; }
+html[data-theme="aero"] #selectedCount { color: #f4fbff; text-shadow: 0 1px 2px rgba(0,20,40,.75); }
+html[data-theme="aero"] footer { color: #f4fbff; opacity: 1; text-shadow: 0 1px 2px rgba(0,20,40,.8); }
+html[data-theme="aero"] a { color: #0b4f86; }
+html[data-theme="aero"] footer a { color: #fff; }
+html[data-theme="aero"] .settings,
+html[data-theme="aero"] .voice-box,
+html[data-theme="aero"] #progressBox,
+html[data-theme="aero"] #outBox,
+html[data-theme="aero"] details {
+  background: rgba(255,255,255,.78);
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,20,40,.25), inset 0 1px 0 #fff;
+  color: #0d2233;
+  padding: 10px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+html[data-theme="aero"] button,
+html[data-theme="aero"] .button {
+  border-radius: 3px;
+  color: #0d2233;
+  border: 1px solid #7a9ab3;
+  background: linear-gradient(rgba(255,255,255,.9), rgba(255,255,255,.25) 48%, rgba(210,235,250,.35) 50%), linear-gradient(#f4fbff, #d6ebf8);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);
+}
+html[data-theme="aero"] button:disabled { opacity: .55; }
+html[data-theme="aero"] #build,
+html[data-theme="aero"] #download {
+  min-height: 52px;
+  font-size: 1.1rem;
+  color: #06243a;
+  border: 1px solid #3c8fc4;
+  background: linear-gradient(rgba(255,255,255,.95), rgba(255,255,255,.35) 47%, rgba(120,200,245,.25) 50%, rgba(160,220,255,.45)), linear-gradient(#d8f1ff, #8fd0f5);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.85), 0 0 10px rgba(120,210,255,.75);
+}
+html[data-theme="aero"] input[type=search],
+html[data-theme="aero"] select,
+html[data-theme="aero"] textarea {
+  color: #0d2233;
+  background: linear-gradient(#fff, #f2f6f9);
+  border: 1px solid #8aa4b8;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.08);
+}
+html[data-theme="aero"] .article-list {
+  border: 1px solid #b9cbd8;
+  border-radius: 3px;
+  background: rgba(255,255,255,.9);
+}
+html[data-theme="aero"] .article { border-bottom: 1px solid #dbe6ee; color: #0d2233; }
+html[data-theme="aero"] .article:has(input:checked) {
+  background: linear-gradient(#e6f4fd, #cfe9fa);
+  box-shadow: inset 0 0 0 1px #9fd0ef;
+}
+html[data-theme="aero"] .article-date { color: #3d5c74; opacity: 1; }
+html[data-theme="aero"] .article-title { color: #0d2233; }
+html[data-theme="aero"] .article input { accent-color: #2f7fbf; }
+html[data-theme="aero"] .badge { color: #155a8a; border-color: #6f8ea6; opacity: 1; background: #eef7fd; }
+html[data-theme="aero"] #selectedCount { color: #12344c; }
+html[data-theme="aero"] progress { accent-color: #3c8fc4; }
+html[data-theme="aero"] label { color: #0d2233; }
+html[data-theme="aero"] .alert,
+html[data-theme="aero"] .update {
+  background: rgba(255,255,255,.8);
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 4px;
+  color: #0d2233;
+}
+
+/* ===== Windows 95 ===== */
+html[data-theme="win95"] { color-scheme: light; }
+html[data-theme="win95"] body {
+  font-family: Tahoma, "MS Sans Serif", Arial, sans-serif;
+  color: #000;
+  background: #008080;
+  padding-bottom: 44px;
+}
+html[data-theme="win95"] body::after {
+  content: "Start";
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: 32px;
+  z-index: 3;
+  pointer-events: none;
+  background: #c0c0c0;
+  border-top: 2px solid #fff;
+  color: #000;
+  font: 700 13px Tahoma, Arial, sans-serif;
+  padding: 7px 0 0 36px;
+  box-sizing: border-box;
+}
+html[data-theme="win95"] body::before {
+  content: "";
+  position: fixed;
+  left: 12px;
+  bottom: 8px;
+  width: 14px;
+  height: 14px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(135deg, #e33 0 50%, #2a2 50% 100%);
+  border: 1px solid #333;
+}
+html[data-theme="win95"] main {
+  background: #c0c0c0;
+  margin-top: 8px;
+  margin-bottom: 12px;
+  padding: 8px 10px 16px;
+  border-top: 2px solid #fff; border-left: 2px solid #fff;
+  border-right: 2px solid #000; border-bottom: 2px solid #000;
+  box-shadow: inset -1px -1px 0 #808080, inset 1px 1px 0 #dfdfdf;
+}
+html[data-theme="win95"] h1 {
+  margin: 2px 0 10px;
+  padding: 6px 8px;
+  font-size: 1.05rem;
+  color: #fff;
+  background: linear-gradient(90deg, #000080, #1084d0);
+}
+html[data-theme="win95"] .sub { color: #000; opacity: 1; }
+html[data-theme="win95"] h2 { font-size: 1rem; color: #000; }
+html[data-theme="win95"] .hint,
+html[data-theme="win95"] .small,
+html[data-theme="win95"] footer { color: #000; opacity: 1; }
+html[data-theme="win95"] a { color: #000080; }
+html[data-theme="win95"] .settings,
+html[data-theme="win95"] .voice-box,
+html[data-theme="win95"] #progressBox,
+html[data-theme="win95"] #outBox,
+html[data-theme="win95"] details {
+  background: #c0c0c0;
+  padding: 10px;
+  border-top: 2px solid #808080; border-left: 2px solid #808080;
+  border-right: 2px solid #fff; border-bottom: 2px solid #fff;
+  box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #dfdfdf;
+}
+html[data-theme="win95"] button,
+html[data-theme="win95"] .button {
+  border-radius: 0;
+  color: #000;
+  background: #c0c0c0;
+  border-top: 2px solid #fff; border-left: 2px solid #fff;
+  border-right: 2px solid #000; border-bottom: 2px solid #000;
+  box-shadow: inset -1px -1px 0 #808080, inset 1px 1px 0 #dfdfdf;
+}
+html[data-theme="win95"] button:disabled { color: #808080; }
+html[data-theme="win95"] button:active:not(:disabled),
+html[data-theme="win95"] .button:active {
+  border-top: 2px solid #000; border-left: 2px solid #000;
+  border-right: 2px solid #fff; border-bottom: 2px solid #fff;
+  box-shadow: inset 1px 1px 0 #808080;
+}
+html[data-theme="win95"] #build,
+html[data-theme="win95"] #download {
+  font-weight: 700;
+  outline: 1px solid #000;
+  outline-offset: -5px;
+  min-height: 50px;
+}
+html[data-theme="win95"] input[type=search],
+html[data-theme="win95"] select,
+html[data-theme="win95"] textarea {
+  color: #000;
+  background: #fff;
+  border-radius: 0;
+  border-top: 2px solid #808080; border-left: 2px solid #808080;
+  border-right: 2px solid #fff; border-bottom: 2px solid #fff;
+  box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #dfdfdf;
+}
+html[data-theme="win95"] .article-list {
+  background: #fff;
+  border-top: 2px solid #808080; border-left: 2px solid #808080;
+  border-right: 2px solid #fff; border-bottom: 2px solid #fff;
+  box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #dfdfdf;
+}
+html[data-theme="win95"] .article { border-bottom: 1px solid #dfdfdf; color: #000; }
+html[data-theme="win95"] .article:has(input:checked) { background: #000080; color: #fff; }
+html[data-theme="win95"] .article:has(input:checked) .article-title,
+html[data-theme="win95"] .article:has(input:checked) .article-date { color: #fff; opacity: 1; }
+html[data-theme="win95"] .article-date { color: #333; opacity: 1; }
+html[data-theme="win95"] .article input { accent-color: #000080; }
+html[data-theme="win95"] .badge { color: #000; border-radius: 0; opacity: 1; background: #fff; }
+html[data-theme="win95"] .article:has(input:checked) .badge { color: #fff; border-color: #fff; background: transparent; }
+html[data-theme="win95"] progress { accent-color: #000080; }
+html[data-theme="win95"] .alert,
+html[data-theme="win95"] .update {
+  background: #ffffe1;
+  border: 1px solid #000;
+  color: #000;
+}
+html[data-theme="win95"] audio { background: #c0c0c0; }
+
+
+html[data-theme="snes"] .quick button { padding-left: 8px; padding-right: 8px; flex-basis: 5.5rem; }
+
+/* ---------- Fight Back! News masthead logos ---------- */
+.masthead { margin: 0; }
+.logo-slot { display: flex; justify-content: center; align-items: center; }
+.fb-logo { display: none; height: auto; max-width: 100%; }
+.logo-default { display: block; width: min(100%, 22rem); margin: 4px auto 2px; }
+
+/* SNES 8-bit: Dark Crimson Marquee with sharp light-tagline wordmark */
+html[data-theme="snes"] .logo-default { display: none; }
+html[data-theme="snes"] .logo-mark {
+  display: block;
+  width: min(100%, 19rem);
+  position: relative;
+  z-index: 1;
+}
+html[data-theme="snes"] .logo-slot {
+  position: relative;
+  width: auto;
+  height: auto;
+  margin: 14px 6px 8px;
+  padding: 18px 14px 22px;
+  background-color: #3a0812;
+  background-image:
+    linear-gradient(#ffe27a, #ffe27a),
+    linear-gradient(#ffe27a, #ffe27a),
+    linear-gradient(#ffe27a, #ffe27a),
+    linear-gradient(#ffe27a, #ffe27a),
+    linear-gradient(#6a1020, #3a0812 48%, #140308);
+  background-size: 10px 10px, 10px 10px, 10px 10px, 10px 10px, auto;
+  background-position: 5px 5px, calc(100% - 5px) 5px, 5px calc(100% - 5px), calc(100% - 5px) calc(100% - 5px), 0 0;
+  background-repeat: no-repeat;
+  border: 3px solid #f0c84a;
+  box-shadow:
+    0 0 0 3px #1a0508,
+    inset 0 0 0 2px #8a1c2c,
+    4px 4px 0 #070308;
+}
+html[data-theme="snes"] .logo-slot::before { content: none; }
+html[data-theme="snes"] .logo-slot::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 6px;
+  top: auto;
+  width: auto;
+  height: 4px;
+  background: linear-gradient(90deg, #b8860b, #ffe27a 30%, #fff3b0 50%, #ffe27a 70%, #b8860b);
+  box-shadow: 0 1px 0 #5a3a00;
+  pointer-events: none;
+  z-index: 2;
+}
+html[data-theme="snes"] h1 { margin-top: 12px; }
+
+/* Matrix: phosphor wordmark */
+html[data-theme="matrix"] .logo-default { display: none; }
+html[data-theme="matrix"] .logo-matrix {
+  display: block;
+  width: min(100%, 20rem);
+  filter: drop-shadow(0 0 4px #00ff41) drop-shadow(0 0 10px rgba(0,255,65,.65));
+}
+html[data-theme="matrix"] .logo-slot {
+  margin: 8px 0 2px;
+  padding: 8px 6px;
+  border: 1px solid rgba(0,255,65,.55);
+  background:
+    repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.28) 2px 4px),
+    rgba(0,20,6,.55);
+  box-shadow: inset 0 0 16px rgba(0,255,65,.18), 0 0 12px rgba(0,255,65,.25);
+}
+html[data-theme="matrix"] h1 { border-bottom: 0; padding-bottom: 4px; }
+
+/* RuneScape 2007: gilded plaque */
+html[data-theme="osrs"] .logo-default { display: none; }
+html[data-theme="osrs"] .logo-osrs {
+  display: block;
+  width: min(100%, 18.5rem);
+  filter: drop-shadow(1px 1px 0 #000) drop-shadow(2px 2px 0 rgba(0,0,0,.55));
+}
+html[data-theme="osrs"] .logo-slot {
+  margin: 6px 4px 8px;
+  padding: 12px 10px 10px;
+  background:
+    linear-gradient(#5a4a32, #3a3024);
+  border: 3px solid #c6a15a;
+  outline: 2px solid #1c1710;
+  box-shadow:
+    inset 0 0 0 2px #6b5428,
+    inset 0 0 0 4px #e6c878,
+    0 2px 0 #000;
+}
+html[data-theme="osrs"] h1 { margin-top: 8px; }
+
+/* Old iPhone: glossy embossed badge with wide wordmark */
+html[data-theme="ios6"] .logo-default { display: none; }
+html[data-theme="ios6"] .logo-mark {
+  display: block;
+  width: min(100%, 18.5rem);
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 1px 0 rgba(0,0,0,.85)) drop-shadow(0 -1px 0 rgba(255,255,255,.18));
+}
+html[data-theme="ios6"] .logo-slot {
+  position: relative;
+  width: auto;
+  height: auto;
+  margin: 10px 0 8px;
+  padding: 14px 12px 12px;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    linear-gradient(#4a5568, #2a3140 48%, #1b202b 52%, #2c3444);
+  border: 1px solid #11151c;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -1px 0 rgba(0,0,0,.55),
+    0 2px 3px rgba(0,0,0,.35);
+}
+html[data-theme="ios6"] .logo-slot::before {
+  content: "";
+  position: absolute;
+  left: 2px; right: 2px; top: 1px;
+  height: 48%;
+  border-radius: 11px 11px 46% 46%;
+  background: linear-gradient(rgba(255,255,255,.42), rgba(255,255,255,.04));
+  pointer-events: none;
+  z-index: 2;
+}
+html[data-theme="ios6"] h1 { margin-top: 0; }
+
+/* Glass Aero: frosted masthead plaque with wide wordmark */
+html[data-theme="aero"] .logo-default { display: none; }
+html[data-theme="aero"] .logo-mark {
+  display: block;
+  width: min(100%, 19rem);
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 1px 1px rgba(0,10,24,.8));
+}
+html[data-theme="aero"] .logo-slot {
+  position: relative;
+  width: auto;
+  height: auto;
+  margin: 8px 0 8px;
+  padding: 14px 12px 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(8, 32, 54, .92), rgba(3, 16, 30, .96));
+  border: 1px solid rgba(190, 235, 255, .85);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.7),
+    inset 0 0 0 1px rgba(255,255,255,.18),
+    0 0 16px rgba(90, 210, 255, .55),
+    0 8px 18px rgba(0, 20, 40, .35);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+html[data-theme="aero"] .logo-slot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(118deg, rgba(255,255,255,.38) 0%, rgba(255,255,255,.08) 26%, rgba(255,255,255,0) 42%, rgba(140, 220, 255, .18) 58%, rgba(255,255,255,.0) 74%);
+  pointer-events: none;
+  z-index: 0;
+}
+html[data-theme="aero"] .logo-mark { z-index: 1; }
+
+/* Windows 95: teal-to-navy banner, four-color flag, sharp light-tagline wordmark */
+html[data-theme="win95"] .logo-default { display: none; }
+html[data-theme="win95"] .logo-mark {
+  display: block;
+  width: min(100%, 16.4rem);
+  position: relative;
+  z-index: 1;
+}
+html[data-theme="win95"] .masthead {
+  display: block;
+  margin: 2px 0 10px;
+  padding: 0;
+  background: transparent;
+}
+html[data-theme="win95"] .logo-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: auto;
+  height: auto;
+  margin: 2px 0 6px;
+  padding: 12px 12px 12px 80px;
+  background: linear-gradient(90deg, #008080 0%, #006070 38%, #000080 100%);
+  border-top: 2px solid #fff;
+  border-left: 2px solid #fff;
+  border-right: 2px solid #000;
+  border-bottom: 2px solid #000;
+  box-shadow: inset -1px -1px 0 #808080, inset 1px 1px 0 #dfdfdf;
+}
+html[data-theme="win95"] .logo-slot::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 58px;
+  height: 46px;
+  margin-top: -23px;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20210%20170%22%3E%3Cpolygon%20fill%3D%22%23ff0000%22%20points%3D%223.00%2C22.50%204.12%2C22.85%205.25%2C23.19%206.38%2C23.52%207.50%2C23.86%208.62%2C24.18%209.75%2C24.51%2010.88%2C24.83%2012.00%2C25.15%2013.12%2C25.46%2014.25%2C25.77%2015.38%2C26.08%2016.50%2C26.38%2017.62%2C26.67%2018.75%2C26.96%2019.88%2C27.25%2021.00%2C27.53%2022.12%2C27.80%2023.25%2C28.07%2024.38%2C28.33%2025.50%2C28.59%2026.62%2C28.84%2027.75%2C29.09%2028.88%2C29.33%2030.00%2C29.56%2031.12%2C29.79%2032.25%2C30.01%2033.38%2C30.22%2034.50%2C30.43%2035.62%2C30.63%2036.75%2C30.82%2037.88%2C31.01%2039.00%2C31.18%2040.12%2C31.36%2041.25%2C31.52%2042.38%2C31.68%2043.50%2C31.82%2044.62%2C31.97%2045.75%2C32.10%2046.88%2C32.23%2048.00%2C32.34%2049.12%2C32.45%2050.25%2C32.55%2051.38%2C32.65%2052.50%2C32.73%2053.62%2C32.81%2054.75%2C32.88%2055.88%2C32.94%2057.00%2C33.00%2058.12%2C33.04%2059.25%2C33.08%2060.38%2C33.10%2061.50%2C33.12%2062.62%2C33.13%2063.75%2C33.14%2064.88%2C33.13%2066.00%2C33.12%2067.12%2C33.09%2068.25%2C33.06%2069.38%2C33.02%2070.50%2C32.97%2071.62%2C32.92%2072.75%2C32.85%2073.88%2C32.78%2075.00%2C32.70%2076.12%2C32.61%2077.25%2C32.51%2078.38%2C32.40%2079.50%2C32.29%2080.62%2C32.16%2081.75%2C32.03%2082.88%2C31.89%2084.00%2C31.74%2085.12%2C31.59%2086.25%2C31.43%2087.38%2C31.25%2088.50%2C31.07%2089.62%2C30.89%2090.75%2C30.69%2091.88%2C30.49%2093.00%2C30.28%2093.00%2C92.28%2091.88%2C92.49%2090.75%2C92.69%2089.62%2C92.89%2088.50%2C93.07%2087.38%2C93.25%2086.25%2C93.43%2085.12%2C93.59%2084.00%2C93.74%2082.88%2C93.89%2081.75%2C94.03%2080.62%2C94.16%2079.50%2C94.29%2078.38%2C94.40%2077.25%2C94.51%2076.12%2C94.61%2075.00%2C94.70%2073.88%2C94.78%2072.75%2C94.85%2071.62%2C94.92%2070.50%2C94.97%2069.38%2C95.02%2068.25%2C95.06%2067.12%2C95.09%2066.00%2C95.12%2064.88%2C95.13%2063.75%2C95.14%2062.62%2C95.13%2061.50%2C95.12%2060.38%2C95.10%2059.25%2C95.08%2058.12%2C95.04%2057.00%2C95.00%2055.88%2C94.94%2054.75%2C94.88%2053.62%2C94.81%2052.50%2C94.73%2051.38%2C94.65%2050.25%2C94.55%2049.12%2C94.45%2048.00%2C94.34%2046.88%2C94.23%2045.75%2C94.10%2044.62%2C93.97%2043.50%2C93.82%2042.38%2C93.68%2041.25%2C93.52%2040.12%2C93.36%2039.00%2C93.18%2037.88%2C93.01%2036.75%2C92.82%2035.62%2C92.63%2034.50%2C92.43%2033.38%2C92.22%2032.25%2C92.01%2031.12%2C91.79%2030.00%2C91.56%2028.88%2C91.33%2027.75%2C91.09%2026.62%2C90.84%2025.50%2C90.59%2024.38%2C90.33%2023.25%2C90.07%2022.12%2C89.80%2021.00%2C89.53%2019.88%2C89.25%2018.75%2C88.96%2017.62%2C88.67%2016.50%2C88.38%2015.38%2C88.08%2014.25%2C87.77%2013.12%2C87.46%2012.00%2C87.15%2010.88%2C86.83%209.75%2C86.51%208.62%2C86.18%207.50%2C85.86%206.38%2C85.52%205.25%2C85.19%204.12%2C84.85%203.00%2C84.50%22%2F%3E%3Cpolygon%20fill%3D%22%2300a800%22%20points%3D%22105.00%2C30.40%20106.20%2C30.10%20107.40%2C29.79%20108.60%2C29.47%20109.80%2C29.15%20111.00%2C28.81%20112.20%2C28.48%20113.40%2C28.13%20114.60%2C27.78%20115.80%2C27.43%20117.00%2C27.07%20118.20%2C26.70%20119.40%2C26.33%20120.60%2C25.95%20121.80%2C25.57%20123.00%2C25.18%20124.20%2C24.79%20125.40%2C24.40%20126.60%2C24.00%20127.80%2C23.59%20129.00%2C23.19%20130.20%2C22.78%20131.40%2C22.36%20132.60%2C21.95%20133.80%2C21.53%20135.00%2C21.10%20136.20%2C20.68%20137.40%2C20.25%20138.60%2C19.82%20139.80%2C19.39%20141.00%2C18.96%20142.20%2C18.53%20143.40%2C18.09%20144.60%2C17.66%20145.80%2C17.22%20147.00%2C16.79%20148.20%2C16.35%20149.40%2C15.91%20150.60%2C15.47%20151.80%2C15.04%20153.00%2C14.60%20154.20%2C14.17%20155.40%2C13.74%20156.60%2C13.30%20157.80%2C12.87%20159.00%2C12.44%20160.20%2C12.02%20161.40%2C11.59%20162.60%2C11.17%20163.80%2C10.75%20165.00%2C10.33%20166.20%2C9.92%20167.40%2C9.51%20168.60%2C9.10%20169.80%2C8.70%20171.00%2C8.30%20172.20%2C7.91%20173.40%2C7.51%20174.60%2C7.13%20175.80%2C6.75%20177.00%2C6.37%20178.20%2C6.00%20179.40%2C5.63%20180.60%2C5.27%20181.80%2C4.92%20183.00%2C4.57%20184.20%2C4.22%20185.40%2C3.89%20186.60%2C3.55%20187.80%2C3.23%20189.00%2C2.91%20190.20%2C2.60%20191.40%2C2.30%20192.60%2C2.00%20193.80%2C1.71%20195.00%2C1.43%20196.20%2C1.15%20197.40%2C0.89%20198.60%2C0.63%20199.80%2C0.38%20201.00%2C0.13%20201.00%2C62.13%20199.80%2C62.38%20198.60%2C62.63%20197.40%2C62.89%20196.20%2C63.15%20195.00%2C63.43%20193.80%2C63.71%20192.60%2C64.00%20191.40%2C64.30%20190.20%2C64.60%20189.00%2C64.91%20187.80%2C65.23%20186.60%2C65.55%20185.40%2C65.89%20184.20%2C66.22%20183.00%2C66.57%20181.80%2C66.92%20180.60%2C67.27%20179.40%2C67.63%20178.20%2C68.00%20177.00%2C68.37%20175.80%2C68.75%20174.60%2C69.13%20173.40%2C69.51%20172.20%2C69.91%20171.00%2C70.30%20169.80%2C70.70%20168.60%2C71.10%20167.40%2C71.51%20166.20%2C71.92%20165.00%2C72.33%20163.80%2C72.75%20162.60%2C73.17%20161.40%2C73.59%20160.20%2C74.02%20159.00%2C74.44%20157.80%2C74.87%20156.60%2C75.30%20155.40%2C75.74%20154.20%2C76.17%20153.00%2C76.60%20151.80%2C77.04%20150.60%2C77.47%20149.40%2C77.91%20148.20%2C78.35%20147.00%2C78.79%20145.80%2C79.22%20144.60%2C79.66%20143.40%2C80.09%20142.20%2C80.53%20141.00%2C80.96%20139.80%2C81.39%20138.60%2C81.82%20137.40%2C82.25%20136.20%2C82.68%20135.00%2C83.10%20133.80%2C83.53%20132.60%2C83.95%20131.40%2C84.36%20130.20%2C84.78%20129.00%2C85.19%20127.80%2C85.59%20126.60%2C86.00%20125.40%2C86.40%20124.20%2C86.79%20123.00%2C87.18%20121.80%2C87.57%20120.60%2C87.95%20119.40%2C88.33%20118.20%2C88.70%20117.00%2C89.07%20115.80%2C89.43%20114.60%2C89.78%20113.40%2C90.13%20112.20%2C90.48%20111.00%2C90.81%20109.80%2C91.15%20108.60%2C91.47%20107.40%2C91.79%20106.20%2C92.10%20105.00%2C92.40%22%2F%3E%3Cpolygon%20fill%3D%22%230000ff%22%20points%3D%229.00%2C98.69%2010.12%2C99.02%2011.25%2C99.34%2012.38%2C99.65%2013.50%2C99.97%2014.62%2C100.27%2015.75%2C100.58%2016.88%2C100.88%2018.00%2C101.17%2019.12%2C101.46%2020.25%2C101.74%2021.38%2C102.02%2022.50%2C102.29%2023.62%2C102.56%2024.75%2C102.82%2025.88%2C103.08%2027.00%2C103.33%2028.12%2C103.57%2029.25%2C103.81%2030.38%2C104.04%2031.50%2C104.26%2032.62%2C104.48%2033.75%2C104.69%2034.88%2C104.90%2036.00%2C105.09%2037.12%2C105.28%2038.25%2C105.47%2039.38%2C105.64%2040.50%2C105.81%2041.62%2C105.97%2042.75%2C106.13%2043.88%2C106.27%2045.00%2C106.41%2046.12%2C106.54%2047.25%2C106.67%2048.38%2C106.78%2049.50%2C106.89%2050.62%2C106.99%2051.75%2C107.08%2052.88%2C107.16%2054.00%2C107.24%2055.12%2C107.30%2056.25%2C107.36%2057.38%2C107.41%2058.50%2C107.45%2059.62%2C107.49%2060.75%2C107.51%2061.88%2C107.53%2063.00%2C107.54%2064.12%2C107.54%2065.25%2C107.53%2066.38%2C107.51%2067.50%2C107.48%2068.62%2C107.45%2069.75%2C107.41%2070.88%2C107.36%2072.00%2C107.30%2073.12%2C107.23%2074.25%2C107.15%2075.38%2C107.07%2076.50%2C106.98%2077.62%2C106.87%2078.75%2C106.76%2079.88%2C106.65%2081.00%2C106.52%2082.12%2C106.39%2083.25%2C106.24%2084.38%2C106.09%2085.50%2C105.94%2086.62%2C105.77%2087.75%2C105.60%2088.88%2C105.41%2090.00%2C105.22%2091.12%2C105.03%2092.25%2C104.82%2093.38%2C104.61%2094.50%2C104.39%2095.62%2C104.16%2096.75%2C103.93%2097.88%2C103.69%2099.00%2C103.44%2099.00%2C163.44%2097.88%2C163.69%2096.75%2C163.93%2095.62%2C164.16%2094.50%2C164.39%2093.38%2C164.61%2092.25%2C164.82%2091.12%2C165.03%2090.00%2C165.22%2088.88%2C165.41%2087.75%2C165.60%2086.62%2C165.77%2085.50%2C165.94%2084.38%2C166.09%2083.25%2C166.24%2082.12%2C166.39%2081.00%2C166.52%2079.88%2C166.65%2078.75%2C166.76%2077.62%2C166.87%2076.50%2C166.98%2075.38%2C167.07%2074.25%2C167.15%2073.12%2C167.23%2072.00%2C167.30%2070.88%2C167.36%2069.75%2C167.41%2068.62%2C167.45%2067.50%2C167.48%2066.38%2C167.51%2065.25%2C167.53%2064.12%2C167.54%2063.00%2C167.54%2061.88%2C167.53%2060.75%2C167.51%2059.62%2C167.49%2058.50%2C167.45%2057.38%2C167.41%2056.25%2C167.36%2055.12%2C167.30%2054.00%2C167.24%2052.88%2C167.16%2051.75%2C167.08%2050.62%2C166.99%2049.50%2C166.89%2048.38%2C166.78%2047.25%2C166.67%2046.12%2C166.54%2045.00%2C166.41%2043.88%2C166.27%2042.75%2C166.13%2041.62%2C165.97%2040.50%2C165.81%2039.38%2C165.64%2038.25%2C165.47%2037.12%2C165.28%2036.00%2C165.09%2034.88%2C164.90%2033.75%2C164.69%2032.62%2C164.48%2031.50%2C164.26%2030.38%2C164.04%2029.25%2C163.81%2028.12%2C163.57%2027.00%2C163.33%2025.88%2C163.08%2024.75%2C162.82%2023.62%2C162.56%2022.50%2C162.29%2021.38%2C162.02%2020.25%2C161.74%2019.12%2C161.46%2018.00%2C161.17%2016.88%2C160.88%2015.75%2C160.58%2014.62%2C160.27%2013.50%2C159.97%2012.38%2C159.65%2011.25%2C159.34%2010.12%2C159.02%209.00%2C158.69%22%2F%3E%3Cpolygon%20fill%3D%22%23ffff00%22%20points%3D%22111.00%2C103.19%20112.20%2C102.85%20113.40%2C102.51%20114.60%2C102.16%20115.80%2C101.80%20117.00%2C101.44%20118.20%2C101.08%20119.40%2C100.70%20120.60%2C100.33%20121.80%2C99.94%20123.00%2C99.56%20124.20%2C99.17%20125.40%2C98.77%20126.60%2C98.37%20127.80%2C97.97%20129.00%2C97.56%20130.20%2C97.15%20131.40%2C96.74%20132.60%2C96.32%20133.80%2C95.90%20135.00%2C95.48%20136.20%2C95.06%20137.40%2C94.63%20138.60%2C94.20%20139.80%2C93.77%20141.00%2C93.34%20142.20%2C92.90%20143.40%2C92.47%20144.60%2C92.03%20145.80%2C91.60%20147.00%2C91.16%20148.20%2C90.72%20149.40%2C90.29%20150.60%2C89.85%20151.80%2C89.41%20153.00%2C88.98%20154.20%2C88.54%20155.40%2C88.11%20156.60%2C87.68%20157.80%2C87.25%20159.00%2C86.82%20160.20%2C86.39%20161.40%2C85.97%20162.60%2C85.55%20163.80%2C85.13%20165.00%2C84.71%20166.20%2C84.30%20167.40%2C83.89%20168.60%2C83.48%20169.80%2C83.08%20171.00%2C82.68%20172.20%2C82.28%20173.40%2C81.89%20174.60%2C81.50%20175.80%2C81.12%20177.00%2C80.75%20178.20%2C80.37%20179.40%2C80.01%20180.60%2C79.65%20181.80%2C79.29%20183.00%2C78.94%20184.20%2C78.60%20185.40%2C78.26%20186.60%2C77.93%20187.80%2C77.61%20189.00%2C77.29%20190.20%2C76.98%20191.40%2C76.67%20192.60%2C76.38%20193.80%2C76.09%20195.00%2C75.80%20196.20%2C75.53%20197.40%2C75.26%20198.60%2C75.00%20199.80%2C74.75%20201.00%2C74.51%20202.20%2C74.27%20203.40%2C74.05%20204.60%2C73.83%20205.80%2C73.62%20207.00%2C73.42%20207.00%2C133.42%20205.80%2C133.62%20204.60%2C133.83%20203.40%2C134.05%20202.20%2C134.27%20201.00%2C134.51%20199.80%2C134.75%20198.60%2C135.00%20197.40%2C135.26%20196.20%2C135.53%20195.00%2C135.80%20193.80%2C136.09%20192.60%2C136.38%20191.40%2C136.67%20190.20%2C136.98%20189.00%2C137.29%20187.80%2C137.61%20186.60%2C137.93%20185.40%2C138.26%20184.20%2C138.60%20183.00%2C138.94%20181.80%2C139.29%20180.60%2C139.65%20179.40%2C140.01%20178.20%2C140.37%20177.00%2C140.75%20175.80%2C141.12%20174.60%2C141.50%20173.40%2C141.89%20172.20%2C142.28%20171.00%2C142.68%20169.80%2C143.08%20168.60%2C143.48%20167.40%2C143.89%20166.20%2C144.30%20165.00%2C144.71%20163.80%2C145.13%20162.60%2C145.55%20161.40%2C145.97%20160.20%2C146.39%20159.00%2C146.82%20157.80%2C147.25%20156.60%2C147.68%20155.40%2C148.11%20154.20%2C148.54%20153.00%2C148.98%20151.80%2C149.41%20150.60%2C149.85%20149.40%2C150.29%20148.20%2C150.72%20147.00%2C151.16%20145.80%2C151.60%20144.60%2C152.03%20143.40%2C152.47%20142.20%2C152.90%20141.00%2C153.34%20139.80%2C153.77%20138.60%2C154.20%20137.40%2C154.63%20136.20%2C155.06%20135.00%2C155.48%20133.80%2C155.90%20132.60%2C156.32%20131.40%2C156.74%20130.20%2C157.15%20129.00%2C157.56%20127.80%2C157.97%20126.60%2C158.37%20125.40%2C158.77%20124.20%2C159.17%20123.00%2C159.56%20121.80%2C159.94%20120.60%2C160.33%20119.40%2C160.70%20118.20%2C161.08%20117.00%2C161.44%20115.80%2C161.80%20114.60%2C162.16%20113.40%2C162.51%20112.20%2C162.85%20111.00%2C163.19%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+}
+html[data-theme="win95"] .logo-slot::after { content: none; }
+html[data-theme="win95"] h1 {
+  margin: 0;
+  padding: 6px 8px;
+  background: linear-gradient(90deg, #000080, #1084d0);
+  font-size: 1.05rem;
+}

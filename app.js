@@ -10,7 +10,12 @@
   const NS_DC = 'http://purl.org/dc/elements/1.1/';
   const $ = (id) => document.getElementById(id);
 
+  const VOICE_KEY = 'fbdigest-voice';
+  const DEFAULT_VOICE = 'kokoro-af_heart';
+  const VALID_VOICES = { 'kokoro-af_heart': 1, 'kokoro-am_michael': 1, 'piper-ljspeech': 1 };
+
   let speech = null;          // worker wrapper, kept warm between builds
+  let activeWorkerVoice = null;
   let building = false;
   let cancelRequested = false;
   let wakeLock = null;
@@ -438,7 +443,7 @@
     const li = $('log').children[i];
     if (li) li.className = state;
   }
-  const PICKER_CONTROLS = ['latest3', 'latest5', 'latest10', 'filter', 'clearSel', 'build'];
+  const PICKER_CONTROLS = ['latest3', 'latest5', 'latest10', 'filter', 'clearSel', 'voiceSelect', 'build'];
   function setBuilding(on) {
     building = on;
     PICKER_CONTROLS.forEach((id) => { $(id).disabled = on; });
@@ -452,7 +457,100 @@
     $('fallback').open = true;
   }
 
+  /* ---------- voice preference ---------- */
+  function readSavedVoice() {
+    try {
+      const v = localStorage.getItem(VOICE_KEY);
+      if (v && VALID_VOICES[v]) return v;
+    } catch (e) { /* private mode */ }
+    return DEFAULT_VOICE;
+  }
+  function currentVoice() {
+    const sel = $('voiceSelect');
+    const v = sel ? sel.value : DEFAULT_VOICE;
+    return VALID_VOICES[v] ? v : DEFAULT_VOICE;
+  }
+  function saveVoice(v) {
+    if (!VALID_VOICES[v]) return;
+    try { localStorage.setItem(VOICE_KEY, v); } catch (e) { /* private mode */ }
+  }
+  function updateFirstNote() {
+    const v = currentVoice();
+    const isKokoro = v.startsWith('kokoro-');
+    $('firstNote').textContent = isKokoro
+      ? 'The first build downloads the Kokoro voice (about 125 MB) once. Use Wi-Fi and keep the screen on. After that, the voice stays on this phone.'
+      : 'The first build downloads the Piper voice (about 95 MB) once. Use Wi-Fi and keep the screen on. After that, the voice stays on this phone.';
+  }
+  if ($('voiceSelect')) {
+    $('voiceSelect').value = readSavedVoice();
+    updateFirstNote();
+    $('voiceSelect').addEventListener('change', () => {
+      saveVoice(currentVoice());
+      updateFirstNote();
+    });
+  }
+
   /* ---------- build ---------- */
+  async function runVoiceBuild(articles, script, voiceId) {
+    const chunks = [];
+    const voiceLabel = voiceId === 'piper-ljspeech' ? 'Piper voice' : 'Kokoro voice';
+    if (!speech) {
+      setStatus('Loading the ' + voiceLabel + '...');
+      speech = new Speech({
+        load: (m) => { if (m.total) setStatus('Loading the ' + voiceLabel + '... ' + Math.round(100 * m.loaded / m.total) + '%'); },
+        mp3: (m) => { if (!cancelRequested) chunks.push(m.bytes); }
+      });
+      await speech.ask({ type: 'init', voice: voiceId });
+      activeWorkerVoice = voiceId;
+    } else {
+      speech.h.load = (m) => { if (m.total) setStatus('Loading the ' + voiceLabel + '... ' + Math.round(100 * m.loaded / m.total) + '%'); };
+      speech.h.mp3 = (m) => { if (!cancelRequested) chunks.push(m.bytes); };
+      if (activeWorkerVoice !== voiceId) {
+        setStatus('Loading the ' + voiceLabel + '...');
+        await speech.ask({ type: 'init', voice: voiceId });
+        activeWorkerVoice = voiceId;
+      }
+    }
+    if (cancelRequested) throw new Error('cancelled');
+
+    const speakParts = script.filter((p) => p.kind === 'speak');
+    const counted = await speech.ask({ type: 'count', texts: speakParts.map((p) => p.text) });
+    speakParts.forEach((p, i) => { p.chunks = counted.chunks[i]; });
+    const totalChunks = speakParts.reduce((a, p) => a + p.chunks, 0) || 1;
+    let doneChunks = 0;
+    const t0 = performance.now();
+
+    await speech.ask({ type: 'begin', kbps: KBPS });
+    const onChunk = (m) => {
+      if (cancelRequested) return;
+      chunks.push(m.bytes);
+      if (m.chunk) {
+        doneChunks++;
+        const el = (performance.now() - t0) / 1000;
+        const left = el / doneChunks * (totalChunks - doneChunks);
+        setProgress(doneChunks / totalChunks, doneChunks > 2 ? 'about ' + fmtTime(left) + ' left' : 'estimating...');
+      }
+    };
+    speech.h.mp3 = onChunk;
+
+    for (const part of script) {
+      if (cancelRequested) throw new Error('cancelled');
+      if (part.kind === 'silence') { await speech.ask({ type: 'silence', seconds: part.seconds }); continue; }
+      if (part.article !== undefined) {
+        markItem(part.article, 'on');
+        setStatus('Article ' + (part.article + 1) + ' of ' + articles.length + ': ' + (articles[part.article].title || 'Untitled'));
+      } else {
+        setStatus(part.label + '...');
+      }
+      const r = await speech.ask({ type: 'speak', text: part.text });
+      if (r.type === 'cancelled') throw new Error('cancelled');
+      if (part.body) markItem(part.article, 'ok');
+    }
+    await speech.ask({ type: 'end' });
+    if (cancelRequested) throw new Error('cancelled');
+    return { chunks, elapsedSec: (performance.now() - t0) / 1000 };
+  }
+
   async function build() {
     if (building) return;
     const articles = selectedArticles();
@@ -472,60 +570,33 @@
     await lockScreen();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* optional */ }
 
-    const chunks = [];
+    const requestedVoice = currentVoice();
+    let usedFallback = false;
+    let fallbackReason = '';
     try {
       logItems(articles);
       const today = new Date();
       const script = makeScript(articles, today);
 
-      if (!speech) {
-        setStatus('Loading the voice...');
-        speech = new Speech({
-          load: (m) => { if (m.total) setStatus('Loading the voice... ' + Math.round(100 * m.loaded / m.total) + '%'); },
-          mp3: (m) => { if (!cancelRequested) chunks.push(m.bytes); }
-        });
-        await speech.ask({ type: 'init' });
-      } else {
-        speech.h.mp3 = (m) => { if (!cancelRequested) chunks.push(m.bytes); };
-      }
-      if (cancelRequested) throw new Error('cancelled');
-
-      const speakParts = script.filter((p) => p.kind === 'speak');
-      const counted = await speech.ask({ type: 'count', texts: speakParts.map((p) => p.text) });
-      speakParts.forEach((p, i) => { p.chunks = counted.chunks[i]; });
-      const totalChunks = speakParts.reduce((a, p) => a + p.chunks, 0) || 1;
-      let doneChunks = 0;
-      const t0 = performance.now();
-
-      await speech.ask({ type: 'begin', kbps: KBPS });
-      const onChunk = (m) => {
-        if (cancelRequested) return;
-        chunks.push(m.bytes);
-        if (m.chunk) {
-          doneChunks++;
-          const el = (performance.now() - t0) / 1000;
-          const left = el / doneChunks * (totalChunks - doneChunks);
-          setProgress(doneChunks / totalChunks, doneChunks > 2 ? 'about ' + fmtTime(left) + ' left' : 'estimating...');
+      let result;
+      try {
+        result = await runVoiceBuild(articles, script, requestedVoice);
+      } catch (err) {
+        if (cancelRequested || err.message === 'cancelled' || !requestedVoice.startsWith('kokoro-')) {
+          throw err;
         }
-      };
-      speech.h.mp3 = onChunk;
-
-      for (const part of script) {
-        if (cancelRequested) throw new Error('cancelled');
-        if (part.kind === 'silence') { await speech.ask({ type: 'silence', seconds: part.seconds }); continue; }
-        if (part.article !== undefined) {
-          markItem(part.article, 'on');
-          setStatus('Article ' + (part.article + 1) + ' of ' + articles.length + ': ' + (articles[part.article].title || 'Untitled'));
-        } else {
-          setStatus(part.label + '...');
-        }
-        const r = await speech.ask({ type: 'speak', text: part.text });
-        if (r.type === 'cancelled') throw new Error('cancelled');
-        if (part.body) markItem(part.article, 'ok');
+        // Automatic fallback from Kokoro to Piper
+        usedFallback = true;
+        fallbackReason = (err && err.message) ? err.message : 'unavailable';
+        if (speech) { speech.terminate(); speech = null; activeWorkerVoice = null; }
+        activeWorkerVoice = null;
+        logItems(articles);
+        setProgress(0, '');
+        setStatus('Kokoro could not run on this device (' + fallbackReason + '). Switching to Piper (fast / light)...');
+        result = await runVoiceBuild(articles, script, 'piper-ljspeech');
       }
-      await speech.ask({ type: 'end' });
-      if (cancelRequested) throw new Error('cancelled');
 
+      const chunks = result.chunks;
       const cover = await loadCover();
       const id3 = self.Id3.tag({
         title: tagTitle(articles, today),
@@ -545,11 +616,12 @@
       $('download').setAttribute('download', name);
       $('outName').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + ' MB · from the ' + sourceLabel;
       $('outBox').hidden = false;
-      setProgress(1, 'built in ' + fmtTime((performance.now() - t0) / 1000));
-      setStatus('Done. ' + articles.length + ' articles.');
+      setProgress(1, 'built in ' + fmtTime(result.elapsedSec));
+      setStatus(usedFallback
+        ? 'Done. ' + articles.length + (articles.length === 1 ? ' article' : ' articles') + ' (built with Piper fallback).'
+        : 'Done. ' + articles.length + (articles.length === 1 ? ' article.' : ' articles.'));
       try { localStorage.setItem('fbdigest-built', '1'); } catch (e) { /* private mode */ }
     } catch (e) {
-      chunks.length = 0;
       if (e.message === 'cancelled' || cancelRequested) {
         setStatus($('outBox').hidden ? 'Cancelled. Nothing was saved.' : 'Cancelled. Your earlier digest is still below.');
         setProgress(0, '');
@@ -558,7 +630,7 @@
         showFeedAlert(e.feed);
       } else {
         setStatus('Something went wrong: ' + e.message);
-        if (speech) { speech.terminate(); speech = null; }
+        if (speech) { speech.terminate(); speech = null; activeWorkerVoice = null; }
       }
     } finally {
       try { if ($('outBox').hidden && !localStorage.getItem('fbdigest-built')) $('firstNote').hidden = false; } catch (e) { /* private mode */ }
@@ -634,7 +706,7 @@
   loadArticles();
 
   // Exposed for automated checks only; no effect on normal use.
-  self.__digestTest = { articleText, makeScript, parseFeed, parseWriteAs, mdToHtml, fileName, tagTitle, safeName, isSpanish };
+  self.__digestTest = { articleText, makeScript, parseFeed, parseWriteAs, mdToHtml, fileName, tagTitle, safeName, isSpanish, currentVoice };
   Object.defineProperty(self.__digestTest, 'catalog', { get: () => catalog });
   Object.defineProperty(self.__digestTest, 'selected', { get: () => selectedArticles() });
 })();
