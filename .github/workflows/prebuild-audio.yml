@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -51,7 +51,7 @@ jobs:
             digest-audio-
 
       - name: Prebuild Kokoro MP3s for latest 20 English stories
-        run: python3 scripts/prebuild-audio.py --limit 20
+        run: python3 scripts/prebuild-audio.py --limit 20 --max-minutes 55
 
       - name: Stage static site into _site
         run: |

@@ -721,7 +721,16 @@ def main() -> int:
         default="kokoro-af_heart,kokoro-am_michael",
         help="Comma-separated Kokoro voice IDs",
     )
+    ap.add_argument(
+        "--max-minutes",
+        type=float,
+        default=0,
+        help="Stop starting new synthesis after this many minutes (0 = unlimited)",
+    )
     args = ap.parse_args()
+    if args.max_minutes < 0:
+        print("--max-minutes must be >= 0", file=sys.stderr)
+        return 2
 
     selected_voices = [v.strip() for v in args.voices.split(",") if v.strip()]
     for v in selected_voices:
@@ -767,6 +776,8 @@ def main() -> int:
     if need_synth:
         t_load = time.monotonic()
         opts = ort.SessionOptions()
+        opts.intra_op_num_threads = os.cpu_count() or 4
+        opts.inter_op_num_threads = 1
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         session = ort.InferenceSession(str(KOKORO_MODEL), sess_options=opts, providers=["CPUExecutionProvider"])
         for v in selected_voices:
@@ -777,6 +788,12 @@ def main() -> int:
     referenced_abs: set[Path] = set()
     built_count = 0
     skipped_count = 0
+    deferred_count = 0
+    time_capped = False
+    budget_sec = args.max_minutes * 60.0 if args.max_minutes > 0 else 0.0
+
+    def over_budget() -> bool:
+        return budget_sec > 0 and (time.monotonic() - t_start) >= budget_sec
 
     for idx, (a, head, body, content_hash, sid) in enumerate(prepared, 1):
         aid = a["id"]
@@ -802,12 +819,23 @@ def main() -> int:
             print(f"[{idx}/{len(prepared)}] skip (cached) {aid}: {a['title'][:60]}")
             continue
 
+        if time_capped or over_budget():
+            time_capped = True
+            deferred_count += len(missing_voices)
+            print(f"[{idx}/{len(prepared)}] defer {len(missing_voices)} voice(s) {aid}: {a['title'][:60]}")
+            continue
+
         t_ph = time.monotonic()
         head_tokens = phonemize_kokoro(split_text(head))
         body_tokens = phonemize_kokoro(split_text(body))
         ph_s = time.monotonic() - t_ph
 
         for v in missing_voices:
+            if time_capped or over_budget():
+                time_capped = True
+                deferred_count += 1
+                print(f"[{idx}/{len(prepared)}] defer {VOICES[v][0]} {aid}: {a['title'][:50]}")
+                continue
             short = VOICES[v][0]
             abs_file = out_dir / short / f"{sid}.mp3"
             rel_file = f"{out_dir.name}/{short}/{sid}.mp3"
@@ -831,6 +859,14 @@ def main() -> int:
                 f"{size / 1024:.0f} KB in {elapsed:.2f}s (phon {ph_s:.2f}s) — {a['title'][:50]}"
             )
 
+    # Keep already-completed MP3s that belong to the current article window,
+    # even when this run deferred them, so a later run can reuse them.
+    if time_capped:
+        window_sids = {sid for _, _, _, _, sid in prepared}
+        for mp3_file in out_dir.rglob("*.mp3"):
+            if mp3_file.stem in window_sids:
+                referenced_abs.add(mp3_file.resolve())
+
     pruned = 0
     for mp3_file in out_dir.rglob("*.mp3"):
         if mp3_file.resolve() not in referenced_abs:
@@ -851,8 +887,10 @@ def main() -> int:
     total_bytes = sum(p.stat().st_size for p in referenced_abs if p.exists())
     print(
         f"Done in {time.monotonic() - t_start:.2f}s: built={built_count}, skipped={skipped_count}, "
-        f"pruned={pruned}, total={total_bytes / 1048576:.2f} MB"
+        f"deferred={deferred_count}, pruned={pruned}, total={total_bytes / 1048576:.2f} MB"
     )
+    if deferred_count:
+        print(f"Time cap reached: built {built_count}, deferred {deferred_count} to the next run.")
     return 0
 
 
