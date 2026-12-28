@@ -42,6 +42,11 @@ VOICES = {
     "kokoro-af_heart": ("af_heart", REPO_ROOT / "voice" / "kokoro" / "af_heart.bin"),
     "kokoro-am_michael": ("am_michael", REPO_ROOT / "voice" / "kokoro" / "am_michael.bin"),
 }
+SPANISH_VOICES = {
+    "kokoro-af_heart": ("ef_dora", REPO_ROOT / "voice" / "kokoro" / "ef_dora.bin"),
+    "kokoro-am_michael": ("em_alex", REPO_ROOT / "voice" / "kokoro" / "em_alex.bin"),
+}
+SPANISH_ESPEAK = "es-419"
 KOKORO_MODEL = REPO_ROOT / "voice" / "kokoro" / "kokoro-v1.0-q8.onnx"
 PIPER_DIR = REPO_ROOT / "vendor" / "piper"
 
@@ -360,6 +365,7 @@ def fetch_articles(limit: int) -> list[dict]:
                     "date": date,
                     "author": author,
                     "html": md_to_html(body_md),
+                    "lang": p.get("language") or "",
                 })
                 if len(articles) >= limit:
                     break
@@ -390,6 +396,7 @@ def fetch_articles(limit: int) -> list[dict]:
                 "date": parse_rss_date(item.findtext("pubDate") or ""),
                 "author": author,
                 "html": body_html,
+                "lang": "",
             })
             if len(articles) >= limit:
                 break
@@ -582,8 +589,9 @@ const input = JSON.parse(fs.readFileSync(0, 'utf8'));
     getPreloadedPackage: () => data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
     locateFile: (name) => path.join(dir, name),
   });
+  const lang = process.argv[2] || 'en-us';
   mod.callMain([
-    '-l', 'en-us',
+    '-l', lang,
     '--input', JSON.stringify(input.map((text) => ({ text }))),
     '--espeak_data', '/espeak-ng-data',
   ]);
@@ -593,12 +601,12 @@ const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 """
 
 
-def run_espeak_batch(texts: list[str]) -> list[str]:
+def run_espeak_batch(texts: list[str], lang: str = "en-us") -> list[str]:
     if not texts:
         return []
     if shutil.which("node") and (PIPER_DIR / "piper_phonemize.js").exists():
         proc = subprocess.run(
-            ["node", "-e", _NODE_PHONEMIZE, str(PIPER_DIR)],
+            ["node", "-e", _NODE_PHONEMIZE, str(PIPER_DIR), lang],
             input=json.dumps(texts).encode("utf-8"),
             capture_output=True,
             check=True,
@@ -608,7 +616,7 @@ def run_espeak_batch(texts: list[str]) -> list[str]:
         out: list[str] = []
         for t in texts:
             proc = subprocess.run(
-                ["espeak-ng", "-v", "en-us", "-q", "--ipa=3", t],
+                ["espeak-ng", "-v", lang, "-q", "--ipa=3", t],
                 capture_output=True,
                 text=True,
                 check=True,
@@ -618,7 +626,7 @@ def run_espeak_batch(texts: list[str]) -> list[str]:
     raise RuntimeError("Neither node (with vendor/piper) nor espeak-ng is available for phonemization.")
 
 
-def phonemize_kokoro(chunks: list[str]) -> list[list[int]]:
+def phonemize_kokoro(chunks: list[str], spanish: bool = False) -> list[list[int]]:
     parsed: list[list[tuple[bool, str, int | None]]] = []
     flat_texts: list[str] = []
     for c in chunks:
@@ -633,7 +641,7 @@ def phonemize_kokoro(chunks: list[str]) -> list[list[int]]:
                 row.append((is_punct, txt, None))
         parsed.append(row)
 
-    ipa_lines = run_espeak_batch(flat_texts)
+    ipa_lines = run_espeak_batch(flat_texts, SPANISH_ESPEAK if spanish else "en-us")
     results: list[list[int]] = []
     for row in parsed:
         combined = []
@@ -642,7 +650,11 @@ def phonemize_kokoro(chunks: list[str]) -> list[list[int]]:
                 combined.append(txt)
             elif idx is not None and idx < len(ipa_lines):
                 combined.append(ipa_lines[idx])
-        tokens = ipa_to_kokoro_tokens(post_process_kokoro_ipa("".join(combined)))
+        ipa = "".join(combined)
+        # English-only substitutions (r -> ɹ, x -> k) would destroy Spanish phonemes.
+        if not spanish:
+            ipa = post_process_kokoro_ipa(ipa)
+        tokens = ipa_to_kokoro_tokens(ipa)
         if tokens:
             results.extend(split_long_tokens(tokens))
     return results
@@ -698,14 +710,37 @@ def safe_id(article_id: str) -> str:
     return (s or "item")[:48]
 
 
+ES_WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+ES_MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def spanish_long_date(d: dt.datetime) -> str:
+    return f"{ES_WEEKDAYS[d.weekday()]}, {d.day} de {ES_MONTHS[d.month - 1]}"
+
+
+def article_is_spanish(a: dict) -> bool:
+    return is_spanish(a.get("lang") or "", a.get("title") or "")
+
+
 def article_head_and_body(a: dict) -> tuple[str, str]:
+    spanish = article_is_spanish(a)
     head = speakable(a["title"] or "Untitled")
     if a["date"]:
-        head += f" Published {long_date_no_year(a['date'])}."
+        if spanish:
+            head += f" Publicado {spanish_long_date(a['date'])}."
+        else:
+            head += f" Published {long_date_no_year(a['date'])}."
     if a["author"]:
-        head += f" By {speakable(a['author'])}"
+        head += (" Por " if spanish else " By ") + speakable(a["author"])
     body = article_text(a["html"])
     return head, body
+
+
+def content_hash_for(head: str, body: str, voice_id: str, spanish: bool) -> str:
+    payload = head + chr(10) + body
+    if spanish:
+        payload += chr(10) + "es:" + SPANISH_VOICES[voice_id][0]
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
 
 
 def main() -> int:
@@ -749,7 +784,7 @@ def main() -> int:
 
     t_start = time.monotonic()
     articles = fetch_articles(args.limit)
-    print(f"Fetched {len(articles)} English articles in {time.monotonic() - t_start:.2f}s")
+    print(f"Fetched {len(articles)} articles in {time.monotonic() - t_start:.2f}s")
 
     prepared = []
     need_synth = False
@@ -757,14 +792,15 @@ def main() -> int:
         head, body = article_head_and_body(a)
         if not body:
             continue
-        content_hash = hashlib.sha256(f"{head}\n{body}".encode("utf-8")).hexdigest()[:12]
+        spanish = article_is_spanish(a)
+        hashes = {v: content_hash_for(head, body, v, spanish) for v in selected_voices}
         sid = safe_id(a["id"])
-        prepared.append((a, head, body, content_hash, sid))
+        prepared.append((a, head, body, hashes, sid, spanish))
         for v in selected_voices:
             short = VOICES[v][0]
             abs_file = out_dir / short / f"{sid}.mp3"
             old_entry = (prev_voices.get(v) or {}).get(a["id"])
-            if not (old_entry and old_entry.get("hash") == content_hash and abs_file.exists() and abs_file.stat().st_size > 0):
+            if not (old_entry and old_entry.get("hash") == hashes[v] and abs_file.exists() and abs_file.stat().st_size > 0):
                 need_synth = True
 
     session: ort.InferenceSession | None = None
@@ -778,6 +814,7 @@ def main() -> int:
         session = ort.InferenceSession(str(KOKORO_MODEL), sess_options=opts, providers=["CPUExecutionProvider"])
         for v in selected_voices:
             voice_tables[v] = np.fromfile(VOICES[v][1], dtype=np.float32).reshape(-1, 256)
+            voice_tables["es:" + v] = np.fromfile(SPANISH_VOICES[v][1], dtype=np.float32).reshape(-1, 256)
         print(f"Loaded Kokoro ONNX in {time.monotonic() - t_load:.2f}s")
 
     new_voices: dict[str, dict[str, dict]] = {v: {} for v in selected_voices}
@@ -791,7 +828,7 @@ def main() -> int:
     def over_budget() -> bool:
         return budget_sec > 0 and (time.monotonic() - t_start) >= budget_sec
 
-    for idx, (a, head, body, content_hash, sid) in enumerate(prepared, 1):
+    for idx, (a, head, body, hashes, sid, spanish) in enumerate(prepared, 1):
         aid = a["id"]
         missing_voices = []
         for v in selected_voices:
@@ -799,6 +836,7 @@ def main() -> int:
             abs_file = out_dir / short / f"{sid}.mp3"
             rel_file = f"{out_dir.name}/{short}/{sid}.mp3"
             old_entry = (prev_voices.get(v) or {}).get(aid)
+            content_hash = hashes[v]
             if old_entry and old_entry.get("hash") == content_hash and abs_file.exists() and abs_file.stat().st_size > 0:
                 new_voices[v][aid] = {
                     "file": rel_file,
@@ -822,8 +860,8 @@ def main() -> int:
             continue
 
         t_ph = time.monotonic()
-        head_tokens = phonemize_kokoro(split_text(head))
-        body_tokens = phonemize_kokoro(split_text(body))
+        head_tokens = phonemize_kokoro(split_text(head), spanish=spanish)
+        body_tokens = phonemize_kokoro(split_text(body), spanish=spanish)
         ph_s = time.monotonic() - t_ph
 
         for v in missing_voices:
@@ -837,14 +875,15 @@ def main() -> int:
             rel_file = f"{out_dir.name}/{short}/{sid}.mp3"
             t_v = time.monotonic()
             assert session is not None
-            pcm = synth_article_pcm(session, voice_tables[v], head_tokens, body_tokens)
+            style = voice_tables["es:" + v] if spanish else voice_tables[v]
+            pcm = synth_article_pcm(session, style, head_tokens, body_tokens)
             encode_mp3(pcm, abs_file)
             dur = round(len(pcm) / float(SAMPLE_RATE), 2)
             size = abs_file.stat().st_size
             elapsed = time.monotonic() - t_v
             new_voices[v][aid] = {
                 "file": rel_file,
-                "hash": content_hash,
+                "hash": hashes[v],
                 "bytes": size,
                 "durationSec": dur,
             }
@@ -858,7 +897,7 @@ def main() -> int:
     # Keep already-completed MP3s that belong to the current article window,
     # even when this run deferred them, so a later run can reuse them.
     if time_capped:
-        window_sids = {sid for _, _, _, _, sid in prepared}
+        window_sids = {sid for _, _, _, _, sid, _ in prepared}
         for mp3_file in out_dir.rglob("*.mp3"):
             if mp3_file.stem in window_sids:
                 referenced_abs.add(mp3_file.resolve())

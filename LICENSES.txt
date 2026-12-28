@@ -37,8 +37,8 @@ Everything below is served from this site. Nothing is loaded from a CDN.
    LGPL-3.0 text: COPYING.LGPL3 (in this folder, read together with COPYING.GPL3); also https://www.gnu.org/licenses/lgpl-3.0.txt
 
 
-5. Voice: Kokoro-82M v1.0 (ONNX quantized, af_heart & am_michael)
-   Files:   voice/kokoro/kokoro-v1.0-q8.onnx, voice/kokoro/af_heart.bin, voice/kokoro/am_michael.bin
+5. Voice: Kokoro-82M v1.0 (ONNX quantized, af_heart, am_michael, ef_dora & em_alex)
+   Files:   voice/kokoro/kokoro-v1.0-q8.onnx, voice/kokoro/af_heart.bin, voice/kokoro/am_michael.bin, voice/kokoro/ef_dora.bin, voice/kokoro/em_alex.bin
    Licence: Apache License 2.0.
    Model:   https://huggingface.co/hexgrad/Kokoro-82M
    ONNX:    https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX

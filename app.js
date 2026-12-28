@@ -391,11 +391,16 @@
       { kind: 'silence', seconds: 1.2 }];
     articles.forEach((a, i) => {
       let head = 'Article ' + (i + 1) + ' of ' + n + '. ' + speakable(a.title);
-      if (a.date) head += ' Published ' + longDate(a.date, false) + '.';
-      if (a.author) head += ' By ' + speakable(a.author);
-      parts.push({ kind: 'speak', text: head, article: i });
+      if (a.spanish) {
+        if (a.date) head += ' Publicado ' + spanishLongDate(a.date) + '.';
+        if (a.author) head += ' Por ' + speakable(a.author);
+      } else {
+        if (a.date) head += ' Published ' + longDate(a.date, false) + '.';
+        if (a.author) head += ' By ' + speakable(a.author);
+      }
+      parts.push({ kind: 'speak', text: head, article: i, lang: articleLang(a) });
       parts.push({ kind: 'silence', seconds: 0.7 });
-      parts.push({ kind: 'speak', text: articleText(a.html), article: i, body: true });
+      parts.push({ kind: 'speak', text: articleText(a.html), article: i, body: true, lang: articleLang(a) });
       parts.push({ kind: 'silence', seconds: 2 });
     });
     parts.push({ kind: 'speak', text: "End of digest. Fight Back! News: news and views from the people's struggle.", label: 'Outro' });
@@ -540,10 +545,19 @@
     return fmtTime(sec);
   }
 
+  function spanishLongDate(d) {
+    const days = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    return days[d.getDay()] + ', ' + d.getDate() + ' de ' + months[d.getMonth()];
+  }
+  function articleLang(a) {
+    return a && a.spanish ? 'es' : 'en';
+  }
   function articleHead(a) {
+    const spanish = !!(a && a.spanish);
     let head = speakable(a.title || 'Untitled');
-    if (a.date) head += ' Published ' + longDate(a.date, false) + '.';
-    if (a.author) head += ' By ' + speakable(a.author);
+    if (a.date) head += spanish ? (' Publicado ' + spanishLongDate(a.date) + '.') : (' Published ' + longDate(a.date, false) + '.');
+    if (a.author) head += (spanish ? ' Por ' : ' By ') + speakable(a.author);
     return head;
   }
 
@@ -599,7 +613,7 @@
       } else {
         setStatus(part.label + '...');
       }
-      const r = await speech.ask({ type: 'speak', text: part.text });
+      const r = await speech.ask({ type: 'speak', text: part.text, lang: part.lang || 'en' });
       if (r.type === 'cancelled') throw new Error('cancelled');
       if (part.body) markItem(part.article, 'ok');
     }
@@ -622,7 +636,7 @@
     for (let i = 0; i < articles.length; i++) {
       if (prebuiltBytes[i]) continue;
       missingIdx.push(i);
-      speakPairs.push({ idx: i, head: articleHead(articles[i]), body: articleText(articles[i].html) });
+      speakPairs.push({ idx: i, head: articleHead(articles[i]), body: articleText(articles[i].html), lang: articleLang(articles[i]) });
     }
 
     let currentBuf = [];
@@ -653,10 +667,10 @@
       markItem(pair.idx, 'on');
       setStatus('Generating article ' + (pair.idx + 1) + ' of ' + articles.length + ': ' + (articles[pair.idx].title || 'Untitled'));
       await speech.ask({ type: 'begin', kbps: KBPS });
-      let r = await speech.ask({ type: 'speak', text: pair.head });
+      let r = await speech.ask({ type: 'speak', text: pair.head, lang: pair.lang || 'en' });
       if (r.type === 'cancelled') throw new Error('cancelled');
       await speech.ask({ type: 'silence', seconds: 0.7 });
-      r = await speech.ask({ type: 'speak', text: pair.body });
+      r = await speech.ask({ type: 'speak', text: pair.body, lang: pair.lang || 'en' });
       if (r.type === 'cancelled') throw new Error('cancelled');
       await speech.ask({ type: 'end' });
       if (cancelRequested) throw new Error('cancelled');

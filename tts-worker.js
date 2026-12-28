@@ -15,6 +15,10 @@ const PATHS = {
   kokoroVoices: {
     'kokoro-af_heart': BASE + 'voice/kokoro/af_heart.bin',
     'kokoro-am_michael': BASE + 'voice/kokoro/am_michael.bin'
+  },
+  kokoroSpanishVoices: {
+    'kokoro-af_heart': BASE + 'voice/kokoro/ef_dora.bin',
+    'kokoro-am_michael': BASE + 'voice/kokoro/em_alex.bin'
   }
 };
 const MAX_CHARS = 320;
@@ -48,6 +52,8 @@ let scriptsLoaded = false;
 let session = null;
 let loadedEngine = null; // 'kokoro' | 'piper'
 let activeVoice = 'kokoro-af_heart';
+let speakSpanish = false;
+const SPANISH_ESPEAK = 'es-419';
 let config = null;       // Piper config JSON
 let kokoroVoices = {};   // voiceId -> Float32Array
 let phonData = null;
@@ -349,7 +355,17 @@ function splitLongTokens(tokens) {
   return out;
 }
 
-async function phonemizeKokoro(chunks) {
+async function ensureSpanishVoice() {
+  const key = 'es:' + activeVoice;
+  if (kokoroVoices[key]) return;
+  const url = PATHS.kokoroSpanishVoices[activeVoice];
+  if (!url) throw new Error('No Spanish voice for ' + activeVoice);
+  const vBytes = await fetchBytes(url, 'Spanish voice style');
+  const aligned = vBytes.byteOffset % 4 === 0 ? vBytes.buffer.slice(vBytes.byteOffset, vBytes.byteOffset + vBytes.byteLength) : vBytes.slice().buffer;
+  kokoroVoices[key] = new Float32Array(aligned);
+}
+
+async function phonemizeKokoro(chunks, spanish) {
   const parsedChunks = [];
   const flatTexts = [];
   for (const c of chunks) {
@@ -363,7 +379,7 @@ async function phonemizeKokoro(chunks) {
     }
     parsedChunks.push(parts);
   }
-  const ipaLines = flatTexts.length ? await runEspeak('en-us', flatTexts) : [];
+  const ipaLines = flatTexts.length ? await runEspeak(spanish ? SPANISH_ESPEAK : 'en-us', flatTexts) : [];
   const results = [];
   for (const parts of parsedChunks) {
     let combined = '';
@@ -373,7 +389,9 @@ async function phonemizeKokoro(chunks) {
         combined += (ipaLines[p.idx].phonemes || []).join('');
       }
     }
-    const tokens = ipaToKokoroTokens(postProcessKokoroIpa(combined));
+    // English-only substitutions (r -> ɹ, x -> k) would destroy Spanish phonemes.
+    const ipa = spanish ? combined : postProcessKokoroIpa(combined);
+    const tokens = ipaToKokoroTokens(ipa);
     if (tokens.length) {
       const sub = splitLongTokens(tokens);
       for (const s of sub) results.push(s);
@@ -393,7 +411,7 @@ async function inferKokoro(tokens) {
   ids[0] = 0n;
   for (let i = 0; i < tokens.length; i++) ids[i + 1] = BigInt(tokens[i]);
   ids[tokens.length + 1] = 0n;
-  const voiceData = kokoroVoices[activeVoice];
+  const voiceData = kokoroVoices[speakSpanish ? ('es:' + activeVoice) : activeVoice];
   const styleIdx = Math.min(Math.max(tokens.length, 0), 509);
   const styleVec = voiceData.subarray(styleIdx * 256, (styleIdx + 1) * 256);
   const feeds = {
@@ -444,11 +462,13 @@ function sendFrames(id, frames, extra) {
   post(Object.assign({ type: 'mp3', id, bytes }, extra), [bytes.buffer]);
 }
 
-async function speak(id, text) {
+async function speak(id, text, lang) {
+  speakSpanish = loadedEngine === 'kokoro' && lang === 'es';
+  if (speakSpanish) await ensureSpanishVoice();
   const chunks = splitText(text);
   if (!chunks.length) { post({ type: 'spoken', id, chunks: 0 }); return; }
   let t0 = now();
-  const idLists = loadedEngine === 'kokoro' ? await phonemizeKokoro(chunks) : await phonemizePiper(chunks);
+  const idLists = loadedEngine === 'kokoro' ? await phonemizeKokoro(chunks, speakSpanish) : await phonemizePiper(chunks);
   const phonMs = now() - t0;
   let synthMs = 0, encMs = 0, samples = 0;
   for (let i = 0; i < idLists.length; i++) {
@@ -483,7 +503,7 @@ self.onmessage = async (e) => {
       encoder = new self.lamejs.Mp3Encoder(1, sampleRate, m.kbps || 48);
       post({ type: 'begun', id: m.id, sampleRate });
     }
-    else if (m.type === 'speak') await speak(m.id, m.text);
+    else if (m.type === 'speak') await speak(m.id, m.text, m.lang);
     else if (m.type === 'silence') silence(m.id, m.seconds);
     else if (m.type === 'end') {
       const tail = encoder.flush();
