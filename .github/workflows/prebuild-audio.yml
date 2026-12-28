@@ -42,6 +42,46 @@ jobs:
         run: |
           python3 -m pip install --no-cache-dir "numpy==2.1.3" "onnxruntime==1.20.1"
 
+      - name: Install CPU-only PyTorch (for Spanish Learner Mode translation)
+        run: |
+          python3 -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: Install Argos Translate (offline English to Spanish)
+        run: |
+          python3 -m pip install --no-cache-dir argostranslate
+
+      - name: Restore cached Argos translation models
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/argos-translate
+          key: argos-en-es-${{ runner.os }}-v1
+          restore-keys: |
+            argos-en-es-${{ runner.os }}-
+
+      - name: Ensure the English to Spanish Argos package is installed
+        env:
+          ARGOS_CHUNK_TYPE: MINISBD
+        run: |
+          python3 - <<'PY'
+          import argostranslate.package
+
+          def have_en_es():
+              return any(
+                  p.from_code == "en" and p.to_code == "es"
+                  for p in argostranslate.package.get_installed_packages()
+              )
+
+          if not have_en_es():
+              argostranslate.package.update_package_index()
+              pkg = next(
+                  p for p in argostranslate.package.get_available_packages()
+                  if p.from_code == "en" and p.to_code == "es"
+              )
+              argostranslate.package.install_from_path(pkg.download())
+          assert have_en_es(), "en->es Argos package missing"
+          print("Argos en->es package ready")
+          PY
+
       - name: Restore cached prebuilt audio
         uses: actions/cache@v4
         with:
@@ -50,8 +90,8 @@ jobs:
           restore-keys: |
             digest-audio-
 
-      - name: Prebuild Kokoro MP3s for latest 20 stories
-        run: python3 scripts/prebuild-audio.py --limit 20 --max-minutes 55
+      - name: Prebuild Kokoro MP3s for latest 20 stories and Spanish Learner lessons for latest 5 English stories
+        run: python3 scripts/prebuild-audio.py --limit 20 --learner-limit 5 --max-minutes 55
 
       - name: Stage static site into _site
         run: |

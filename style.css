@@ -1104,3 +1104,107 @@ html[data-theme="win95"] .article:has(input:checked) .badge-instant {
   background: transparent;
   border-color: #ffff00;
 }
+
+/* ---------- Spanish Learner Mode ---------- */
+.learner-box { margin-top: 12px; min-width: 0; }
+.learner-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 100%;
+}
+.learner-toggle span { min-width: 0; overflow-wrap: anywhere; }
+.learner-toggle input[type=checkbox] { width: 24px; height: 24px; margin: 0; flex-shrink: 0; }
+.learner-box .hint { margin: 2px 0 0; }
+.learner-warn { font-weight: 600; opacity: 1; }
+button.linklike {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  box-shadow: none;
+}
+.badge-lesson {
+  font-weight: 600;
+  opacity: 1;
+  color: #1e3a8a;
+  border-color: #2563eb;
+  background: #dbeafe;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .badge-lesson {
+    color: #bfdbfe;
+    border-color: #3b82f6;
+    background: rgba(37, 99, 235, .25);
+  }
+}
+html[data-theme="snes"] .learner-toggle { color: #ffe14d; font-weight: 700; }
+html[data-theme="snes"] .learner-toggle input[type=checkbox] { width: 26px; height: 26px; accent-color: #19c463; }
+html[data-theme="snes"] .badge-lesson {
+  color: #1b1147;
+  background: #ffe14d;
+  border: 2px solid #fff3a6;
+  border-radius: 0;
+  opacity: 1;
+  font-weight: 700;
+}
+html[data-theme="matrix"] .learner-toggle { color: #00ff41; }
+html[data-theme="matrix"] .learner-toggle input[type=checkbox] { accent-color: #00ff41; }
+html[data-theme="matrix"] .badge-lesson {
+  color: #7df9ff;
+  background: rgba(0, 200, 255, .14);
+  border-color: #7df9ff;
+}
+html[data-theme="matrix"] button.linklike { background: none; border: 0; box-shadow: none; color: #7df9ff; }
+html[data-theme="osrs"] .badge-lesson {
+  color: #3b2a05;
+  background: #f2d27a;
+  border-color: #7a5a12;
+}
+html[data-theme="ios6"] .learner-toggle { color: #1a2a44; font-weight: 700; }
+html[data-theme="ios6"] .badge-lesson {
+  color: #1e3a8a;
+  background: #e6efff;
+  border-color: #3b6fd8;
+}
+html[data-theme="aero"] .learner-toggle { color: #0d2233; }
+html[data-theme="aero"] .badge-lesson { color: #123a78; border-color: #4a7fc1; opacity: 1; background: #e8f1fd; }
+html[data-theme="win95"] .badge-lesson {
+  color: #000080;
+  background: #e6e6ff;
+  border-color: #000080;
+  border-radius: 0;
+}
+html[data-theme="win95"] .article:has(input:checked) .badge-lesson {
+  color: #ffff00;
+  background: transparent;
+  border-color: #ffff00;
+}
+html[data-theme="win95"] button.linklike {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  min-height: 0;
+  padding: 0;
+  color: #000080;
+}
+html[data-theme="snes"] button.linklike,
+html[data-theme="osrs"] button.linklike {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  min-height: 0;
+  padding: 0;
+  text-shadow: none;
+}
+html[data-theme="snes"] button.linklike { color: #9fd0ff; }
+html[data-theme="osrs"] button.linklike { color: #ffff00; text-decoration: underline; }

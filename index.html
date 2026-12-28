@@ -84,6 +84,14 @@
       <option value="piper-ljspeech">Piper — Fast / light (fallback)</option>
     </select>
     <p id="voiceHint" class="hint small">Kokoro sounds more natural; Piper is faster and uses less memory. If Kokoro fails to load, Piper is used automatically.</p>
+    <div class="learner-box">
+      <label class="learner-toggle" for="learnerMode">
+        <input id="learnerMode" type="checkbox" aria-describedby="learnerHint">
+        <span>Spanish Learner Mode</span>
+      </label>
+      <p id="learnerHint" class="hint small">Mini Spanish lesson: each sentence in English, then slower Spanish, then normal Spanish, with key words at the end.</p>
+      <p id="learnerPiperHint" class="hint small learner-warn" hidden>Spanish Learner Mode uses prebuilt Kokoro lessons. <button type="button" id="learnerUseKokoro" class="linklike">Switch to Kokoro</button></p>
+    </div>
   </div>
 
   <p><button id="build" class="wide" type="button">Build digest</button></p>

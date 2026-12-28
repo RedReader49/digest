@@ -743,6 +743,261 @@ def content_hash_for(head: str, body: str, voice_id: str, spanish: bool) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
 
 
+# ---------- Spanish Learner Mode (prebuilt bilingual lessons) ----------
+
+LEARNER_VERSION = "learner-v1"
+LEARNER_DIRS = {
+    "kokoro-af_heart": "learner-af_heart",
+    "kokoro-am_michael": "learner-am_michael",
+}
+LEARNER_SLOW_ES = 0.82
+LEARNER_VOCAB_ES = 0.85
+LEARNER_INTRO = "Spanish learner mode."
+LEARNER_VOCAB_INTRO = "Key vocabulary from this story."
+LEARNER_MAX_SENTENCE = 300
+LEARNER_MIN_SENTENCE = 25
+
+_SENT_ABBR = {
+    "mr", "mrs", "ms", "dr", "st", "jr", "sr", "inc", "ltd", "co", "corp", "prof", "gen",
+    "gov", "sen", "rep", "sgt", "lt", "capt", "col", "rev", "hon", "mt", "ft", "ave", "blvd",
+    "vs", "etc", "no", "approx", "dept", "u.s", "u.s.a", "e.g", "i.e", "a.m", "p.m", "ph.d",
+}
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split article text into sentences, keeping abbreviations like U.S., Dr., St. intact."""
+    clean = re.sub(r"\s+", " ", text or "").strip()
+    if not clean:
+        return []
+    raw: list[str] = []
+    start = 0
+    for m in re.finditer(r"[.!?]+[\"')\]\u201d\u2019]*(?=\s|$)", clean):
+        end = m.end()
+        before = clean[start:m.start()]
+        word_m = re.search(r"([A-Za-z][A-Za-z.]*)$", before)
+        word = word_m.group(1).lower().rstrip(".") if word_m else ""
+        rest = clean[end:].lstrip()
+        if m.group(0).startswith("."):
+            if word in _SENT_ABBR:
+                continue
+            # Single capital initial, e.g. "John F. Kennedy"
+            if word_m and len(word_m.group(1)) == 1 and word_m.group(1).isupper():
+                continue
+            # Next piece starts lowercase: not a real sentence boundary.
+            if rest and rest[0].islower():
+                continue
+        raw.append(clean[start:end].strip())
+        start = end
+    tail = clean[start:].strip()
+    if tail:
+        raw.append(tail)
+
+    # Split very long sentences at clause boundaries.
+    sized: list[str] = []
+    for s in raw:
+        if len(s) <= LEARNER_MAX_SENTENCE:
+            sized.append(s)
+            continue
+        pieces = re.split(r"(?<=[;:])\s+|,\s+(?=(?:and|but|or|which|who|while|because|although|so)\b)", s)
+        cur = ""
+        for p in pieces:
+            if cur and len(cur) + 1 + len(p) > LEARNER_MAX_SENTENCE:
+                sized.append(cur)
+                cur = p
+            else:
+                cur = (cur + " " + p) if cur else p
+            while len(cur) > LEARNER_MAX_SENTENCE * 1.5:
+                cut = cur.rfind(" ", 0, LEARNER_MAX_SENTENCE)
+                if cut <= 0:
+                    break
+                sized.append(cur[:cut].strip())
+                cur = cur[cut:].strip()
+        if cur:
+            sized.append(cur)
+
+    # Merge tiny fragments (e.g. "Chicago, IL." datelines) into the next sentence.
+    merged: list[str] = []
+    pending = ""
+    for s in sized:
+        s = (pending + " " + s).strip() if pending else s
+        pending = ""
+        if len(s) < LEARNER_MIN_SENTENCE:
+            pending = s
+            continue
+        merged.append(s)
+    if pending:
+        if merged:
+            merged[-1] = merged[-1] + " " + pending
+        else:
+            merged.append(pending)
+    return [s for s in merged if re.search(r"[A-Za-z]", s)]
+
+
+LEARNER_STOPWORDS = set("""
+about above after again against also although always among another around because been before being
+below between both came come could does doing done down during each either else enough even ever
+every from further have having here herself himself itself into just like made make many more most
+much must myself only other others ought ours ourselves over said same says shall should since some
+such than that their theirs them themselves then there these they this those though through thus
+under until upon very were what when where which while whom whose will with within without would
+your yours yourself year years published circulating following week weeks month months time times today yesterday people told says
+according still also back well went going gets getting take takes took want wants know knows
+""".split())
+
+
+def extract_vocab_candidates(sentences: list[str], limit: int = 14) -> list[str]:
+    counts: dict[str, int] = {}
+    first_seen: dict[str, int] = {}
+    pos = 0
+    for sent in sentences:
+        tokens = re.findall(r"[A-Za-z][A-Za-z'\u2019-]*", sent)
+        for i, tok in enumerate(tokens):
+            pos += 1
+            word = tok.replace("\u2019", "'")
+            low = word.lower()
+            if low.endswith("'s"):
+                low = low[:-2]
+            low = low.strip("'-")
+            if len(low) < 4 or not low.isalpha():
+                continue
+            if low in LEARNER_STOPWORDS:
+                continue
+            if word.isupper():
+                continue  # acronyms
+            if i > 0 and word[0].isupper():
+                continue  # proper noun mid-sentence
+            if low not in counts:
+                counts[low] = 0
+                first_seen[low] = pos
+            counts[low] += 1
+    ranked = sorted(counts, key=lambda w: (-counts[w], first_seen[w]))
+    return ranked[:limit]
+
+
+_TRANSLATOR = None
+
+
+def get_translator():
+    """Lazily load argostranslate (only when a learner MP3 actually needs building)."""
+    global _TRANSLATOR
+    if _TRANSLATOR is None:
+        os.environ.setdefault("ARGOS_CHUNK_TYPE", "MINISBD")
+        os.environ.setdefault("ARGOS_DEVICE_TYPE", "cpu")
+        from argostranslate import translate as argos_translate  # noqa: WPS433 (lazy on purpose)
+        _TRANSLATOR = argos_translate
+    return _TRANSLATOR
+
+
+def translate_en_es(text: str) -> str:
+    tr = get_translator()
+    out = tr.translate(text, "en", "es")
+    return re.sub(r"\s+", " ", str(out or "")).strip()
+
+
+def clean_vocab_translation(en: str, es: str) -> str:
+    t = (es or "").strip().strip(".!?,;:\"'\u00bf\u00a1").strip()
+    t = re.sub(r"^(el|la|los|las|un|una)\s+", "", t, flags=re.I)
+    if not t or len(t) > 40 or len(t.split()) > 3:
+        return ""
+    if t.lower() == en.lower():
+        return ""
+    if re.search(r"\d", t):
+        return ""
+    return t.lower()
+
+
+def build_vocab(sentences: list[str], want_min: int = 6, want_max: int = 8) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    seen_es: set[str] = set()
+    for en in extract_vocab_candidates(sentences):
+        es = clean_vocab_translation(en, translate_en_es(en))
+        if not es or es in seen_es:
+            continue
+        seen_es.add(es)
+        out.append((en, es))
+        if len(out) >= want_max:
+            break
+    return out
+
+
+def learner_hash_for(head: str, body: str, voice_id: str) -> str:
+    payload = "\n".join([
+        LEARNER_VERSION,
+        voice_id,
+        VOICES[voice_id][0],
+        SPANISH_VOICES[voice_id][0],
+        SPANISH_ESPEAK,
+        f"sent:en1.0|0.55|es{LEARNER_SLOW_ES}|0.65|es1.0|1.0",
+        f"vocab:es{LEARNER_VOCAB_ES}|0.45|en1.0|0.45|es1.0|0.85",
+        "argos:translate-en_es:minisbd",
+        head,
+        body,
+    ])
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
+
+
+def synth_segment_pcm(
+    session: ort.InferenceSession,
+    voice_table: np.ndarray,
+    text: str,
+    spanish: bool,
+    speed: float,
+) -> np.ndarray:
+    tok_lists = phonemize_kokoro(split_text(text), spanish=spanish)
+    spd = np.array([speed], dtype=np.float32)
+    waves: list[np.ndarray] = []
+    for toks in tok_lists:
+        ids = np.zeros((1, len(toks) + 2), dtype=np.int64)
+        ids[0, 1:-1] = toks
+        style_idx = min(max(len(toks), 0), 509)
+        style = voice_table[style_idx:style_idx + 1, :]
+        out = session.run(None, {"input_ids": ids, "style": style, "speed": spd})
+        waves.append(np.asarray(out[0], dtype=np.float32).reshape(-1))
+    if not waves:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(waves)
+
+
+def learner_silence(sec: float) -> np.ndarray:
+    return np.zeros(int(round(sec * SAMPLE_RATE)), dtype=np.float32)
+
+
+def synth_learner_pcm(
+    session: ort.InferenceSession,
+    en_voice: np.ndarray,
+    es_voice: np.ndarray,
+    pairs: list[tuple[str, str]],
+    vocab: list[tuple[str, str]],
+) -> np.ndarray:
+    parts: list[np.ndarray] = []
+    parts.append(synth_segment_pcm(session, en_voice, LEARNER_INTRO, False, 1.0))
+    parts.append(learner_silence(0.7))
+    for en, es in pairs:
+        parts.append(synth_segment_pcm(session, en_voice, en, False, 1.0))
+        parts.append(learner_silence(0.55))
+        parts.append(synth_segment_pcm(session, es_voice, es, True, LEARNER_SLOW_ES))
+        parts.append(learner_silence(0.65))
+        parts.append(synth_segment_pcm(session, es_voice, es, True, 1.0))
+        parts.append(learner_silence(1.0))
+    if vocab:
+        parts.append(synth_segment_pcm(session, en_voice, LEARNER_VOCAB_INTRO, False, 1.0))
+        parts.append(learner_silence(0.8))
+        for en, es in vocab:
+            parts.append(synth_segment_pcm(session, es_voice, es, True, LEARNER_VOCAB_ES))
+            parts.append(learner_silence(0.45))
+            parts.append(synth_segment_pcm(session, en_voice, en, False, 1.0))
+            parts.append(learner_silence(0.45))
+            parts.append(synth_segment_pcm(session, es_voice, es, True, 1.0))
+            parts.append(learner_silence(0.85))
+    return np.concatenate(parts)
+
+
+def learner_units(head: str, body: str) -> list[str]:
+    units = split_sentences(head)
+    units.extend(split_sentences(body))
+    return units
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Pre-build Kokoro-82M MP3s for Fight Back! Digest.")
     ap.add_argument("--limit", type=int, default=20, help="Number of latest English articles (default: 20)")
@@ -753,6 +1008,12 @@ def main() -> int:
         help="Comma-separated Kokoro voice IDs",
     )
     ap.add_argument(
+        "--learner-limit",
+        type=int,
+        default=5,
+        help="Number of latest English stories to prebuild as Spanish Learner Mode lessons (default: 5, 0 disables)",
+    )
+    ap.add_argument(
         "--max-minutes",
         type=float,
         default=0,
@@ -761,6 +1022,9 @@ def main() -> int:
     args = ap.parse_args()
     if args.max_minutes < 0:
         print("--max-minutes must be >= 0", file=sys.stderr)
+        return 2
+    if args.learner_limit < 0:
+        print("--learner-limit must be >= 0", file=sys.stderr)
         return 2
 
     selected_voices = [v.strip() for v in args.voices.split(",") if v.strip()]
@@ -774,13 +1038,17 @@ def main() -> int:
     manifest_path = out_dir / "manifest.json"
 
     prev_voices: dict[str, dict[str, dict]] = {}
+    prev_learner: dict[str, dict[str, dict]] = {}
     if manifest_path.exists():
         try:
             prev = json.loads(manifest_path.read_text("utf-8"))
             if isinstance(prev.get("voices"), dict):
                 prev_voices = prev["voices"]
+            if isinstance(prev.get("learner"), dict):
+                prev_learner = prev["learner"]
         except Exception:
             prev_voices = {}
+            prev_learner = {}
 
     t_start = time.monotonic()
     articles = fetch_articles(args.limit)
@@ -805,17 +1073,24 @@ def main() -> int:
 
     session: ort.InferenceSession | None = None
     voice_tables: dict[str, np.ndarray] = {}
+
+    def ensure_session() -> ort.InferenceSession:
+        nonlocal session
+        if session is None:
+            t_load = time.monotonic()
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = os.cpu_count() or 4
+            opts.inter_op_num_threads = 1
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            session = ort.InferenceSession(str(KOKORO_MODEL), sess_options=opts, providers=["CPUExecutionProvider"])
+            for vv in selected_voices:
+                voice_tables[vv] = np.fromfile(VOICES[vv][1], dtype=np.float32).reshape(-1, 256)
+                voice_tables["es:" + vv] = np.fromfile(SPANISH_VOICES[vv][1], dtype=np.float32).reshape(-1, 256)
+            print(f"Loaded Kokoro ONNX in {time.monotonic() - t_load:.2f}s")
+        return session
+
     if need_synth:
-        t_load = time.monotonic()
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = os.cpu_count() or 4
-        opts.inter_op_num_threads = 1
-        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        session = ort.InferenceSession(str(KOKORO_MODEL), sess_options=opts, providers=["CPUExecutionProvider"])
-        for v in selected_voices:
-            voice_tables[v] = np.fromfile(VOICES[v][1], dtype=np.float32).reshape(-1, 256)
-            voice_tables["es:" + v] = np.fromfile(SPANISH_VOICES[v][1], dtype=np.float32).reshape(-1, 256)
-        print(f"Loaded Kokoro ONNX in {time.monotonic() - t_load:.2f}s")
+        ensure_session()
 
     new_voices: dict[str, dict[str, dict]] = {v: {} for v in selected_voices}
     referenced_abs: set[Path] = set()
@@ -896,17 +1171,135 @@ def main() -> int:
 
     # Keep already-completed MP3s that belong to the current article window,
     # even when this run deferred them, so a later run can reuse them.
+    regular_dirs = {VOICES[v][0] for v in VOICES}
+    learner_dir_names = set(LEARNER_DIRS.values())
     if time_capped:
         window_sids = {sid for _, _, _, _, sid, _ in prepared}
         for mp3_file in out_dir.rglob("*.mp3"):
-            if mp3_file.stem in window_sids:
+            if mp3_file.parent.name in regular_dirs and mp3_file.stem in window_sids:
                 referenced_abs.add(mp3_file.resolve())
+
+    # ---------- Spanish Learner Mode lessons (latest N English stories) ----------
+    new_learner: dict[str, dict[str, dict]] = {v: {} for v in selected_voices}
+    learner_built = 0
+    learner_skipped = 0
+    learner_deferred = 0
+    learner_window_sids: set[str] = set()
+    learner_voices = [v for v in selected_voices if v in LEARNER_DIRS]
+
+    def learner_paths(v: str, sid: str) -> tuple[Path, str]:
+        d = LEARNER_DIRS[v]
+        return out_dir / d / f"{sid}.mp3", f"{out_dir.name}/{d}/{sid}.mp3"
+
+    def keep_prev_learner(v: str, aid: str, sid: str, require_hash: str | None) -> bool:
+        abs_file, rel_file = learner_paths(v, sid)
+        old = (prev_learner.get(v) or {}).get(aid)
+        if not (old and abs_file.exists() and abs_file.stat().st_size > 0):
+            return False
+        if require_hash is not None and old.get("hash") != require_hash:
+            return False
+        entry = dict(old)
+        entry["file"] = rel_file
+        new_learner[v][aid] = entry
+        referenced_abs.add(abs_file.resolve())
+        return True
+
+    if args.learner_limit > 0 and learner_voices:
+        learner_items = [item for item in prepared if not item[5]][: args.learner_limit]
+        learner_window_sids = {sid for _, _, _, _, sid, _ in learner_items}
+        print(f"Spanish Learner Mode: {len(learner_items)} English stor{'y' if len(learner_items) == 1 else 'ies'} in window")
+        lesson_cache: dict[str, tuple[list[tuple[str, str]], list[tuple[str, str]]]] = {}
+        for lidx, (a, head, body, _h, sid, _sp) in enumerate(learner_items, 1):
+            aid = a["id"]
+            lhash = {v: learner_hash_for(head, body, v) for v in learner_voices}
+            missing = []
+            for v in learner_voices:
+                if keep_prev_learner(v, aid, sid, lhash[v]):
+                    learner_skipped += 1
+                else:
+                    missing.append(v)
+            if not missing:
+                print(f"[learner {lidx}/{len(learner_items)}] skip (cached) {aid}: {a['title'][:60]}")
+                continue
+            if time_capped or over_budget():
+                time_capped = True
+                for v in missing:
+                    learner_deferred += 1
+                    keep_prev_learner(v, aid, sid, None)
+                print(f"[learner {lidx}/{len(learner_items)}] defer {len(missing)} lesson(s) {aid}: {a['title'][:60]}")
+                continue
+            try:
+                if aid not in lesson_cache:
+                    units = learner_units(head, body)
+                    pairs = [(u, translate_en_es(u)) for u in units]
+                    pairs = [(en, es) for en, es in pairs if es]
+                    vocab = build_vocab(units)
+                    lesson_cache[aid] = (pairs, vocab)
+                    print(
+                        f"[learner {lidx}/{len(learner_items)}] {aid}: {len(pairs)} sentences, vocab: "
+                        + ", ".join(f"{en}={es}" for en, es in vocab)
+                    )
+                pairs, vocab = lesson_cache[aid]
+                if not pairs:
+                    raise RuntimeError("no sentences to translate")
+            except Exception as exc:
+                for v in missing:
+                    learner_deferred += 1
+                    keep_prev_learner(v, aid, sid, None)
+                print(f"[learner {lidx}/{len(learner_items)}] translation failed for {aid}: {exc}", file=sys.stderr)
+                continue
+            for v in missing:
+                if time_capped or over_budget():
+                    time_capped = True
+                    learner_deferred += 1
+                    keep_prev_learner(v, aid, sid, None)
+                    print(f"[learner {lidx}/{len(learner_items)}] defer {LEARNER_DIRS[v]} {aid}: {a['title'][:50]}")
+                    continue
+                abs_file, rel_file = learner_paths(v, sid)
+                t_v = time.monotonic()
+                sess = ensure_session()
+                pcm = synth_learner_pcm(sess, voice_tables[v], voice_tables["es:" + v], pairs, vocab)
+                encode_mp3(pcm, abs_file)
+                dur = round(len(pcm) / float(SAMPLE_RATE), 2)
+                size = abs_file.stat().st_size
+                new_learner[v][aid] = {
+                    "file": rel_file,
+                    "hash": lhash[v],
+                    "bytes": size,
+                    "durationSec": dur,
+                    "sentences": len(pairs),
+                    "vocab": [{"en": en, "es": es} for en, es in vocab],
+                }
+                referenced_abs.add(abs_file.resolve())
+                learner_built += 1
+                print(
+                    f"[learner {lidx}/{len(learner_items)}] {LEARNER_DIRS[v]} {aid}: {dur:.1f}s audio, "
+                    f"{size / 1024:.0f} KB in {time.monotonic() - t_v:.2f}s — {a['title'][:50]}"
+                )
+        # Never prune cached learner MP3s inside the current English learner window.
+        for mp3_file in out_dir.rglob("*.mp3"):
+            if mp3_file.parent.name in learner_dir_names and mp3_file.stem in learner_window_sids:
+                referenced_abs.add(mp3_file.resolve())
+    else:
+        # Learner prebuild disabled: leave any existing learner MP3s and manifest entries alone.
+        for v in learner_voices:
+            for aid, old in (prev_learner.get(v) or {}).items():
+                if not isinstance(old, dict) or not isinstance(old.get("file"), str):
+                    continue
+                abs_file = out_dir / LEARNER_DIRS[v] / Path(old["file"]).name
+                if abs_file.exists():
+                    new_learner[v][aid] = old
+                    referenced_abs.add(abs_file.resolve())
 
     pruned = 0
     for mp3_file in out_dir.rglob("*.mp3"):
         if mp3_file.resolve() not in referenced_abs:
             mp3_file.unlink()
             pruned += 1
+    for d in learner_dir_names:
+        dd = out_dir / d
+        if dd.is_dir() and not any(dd.iterdir()):
+            dd.rmdir()
 
     manifest = {
         "version": 1,
@@ -914,6 +1307,7 @@ def main() -> int:
         "sampleRate": SAMPLE_RATE,
         "kbps": KBPS,
         "voices": new_voices,
+        "learner": new_learner,
     }
     tmp_manifest = manifest_path.with_suffix(".json.tmp")
     tmp_manifest.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -924,8 +1318,13 @@ def main() -> int:
         f"Done in {time.monotonic() - t_start:.2f}s: built={built_count}, skipped={skipped_count}, "
         f"deferred={deferred_count}, pruned={pruned}, total={total_bytes / 1048576:.2f} MB"
     )
-    if deferred_count:
-        print(f"Time cap reached: built {built_count}, deferred {deferred_count} to the next run.")
+    if args.learner_limit > 0:
+        print(f"Learner lessons: built={learner_built}, skipped={learner_skipped}, deferred={learner_deferred}")
+    if deferred_count or learner_deferred:
+        print(
+            f"Time cap reached: built {built_count}, deferred {deferred_count} to the next run"
+            f" (learner deferred {learner_deferred})."
+        )
     return 0
 
 

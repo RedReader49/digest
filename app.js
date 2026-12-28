@@ -31,7 +31,9 @@
   // Single 144-byte silent MPEG-2 Layer 3 frame (24 kHz, mono, 48 kbps, 24 ms, main_data_begin=0)
   const SILENT_24K_48K_B64 = '//NkxAAAAANIAAAAAExBTUVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
   let silentFrame24k = null;
-  let manifest = { voices: {} };
+  let manifest = { voices: {}, learner: {} };
+  const LEARNER_KEY = 'digest_learner_mode';
+  let learnerMode = false;
 
   function silentMp3(seconds) {
     if (!silentFrame24k) {
@@ -52,17 +54,39 @@
     return (entry && typeof entry.file === 'string' && entry.file) ? entry : null;
   }
 
+  function learnerEntry(articleId, voiceId) {
+    if (!voiceId || !voiceId.startsWith('kokoro-')) return null;
+    const byVoice = manifest && manifest.learner && manifest.learner[voiceId];
+    const entry = byVoice && byVoice[articleId];
+    return (entry && typeof entry.file === 'string' && entry.file) ? entry : null;
+  }
+
+  function lessonStories(voiceId, max) {
+    const v = (voiceId && voiceId.startsWith('kokoro-')) ? voiceId : DEFAULT_VOICE;
+    return catalog.filter((a) => !a.spanish && learnerEntry(a.id, v)).slice(0, max || 5);
+  }
+
+  function selectLessonStories() {
+    const picks = lessonStories(currentVoice(), 5);
+    if (!picks.length) return false;
+    selected = new Set(picks.map((a) => a.id));
+    return true;
+  }
+
   async function loadManifest() {
     try {
       const res = await fetch(MANIFEST_URL, { cache: 'no-store' });
-      if (!res.ok) { manifest = { voices: {} }; return; }
+      if (!res.ok) { manifest = { voices: {}, learner: {} }; return; }
       const data = await res.json();
       manifest = (data && typeof data === 'object' && data.voices && typeof data.voices === 'object')
-        ? data : { voices: {} };
+        ? data : { voices: {}, learner: {} };
+      if (!manifest.learner || typeof manifest.learner !== 'object') manifest.learner = {};
     } catch (e) {
-      manifest = { voices: {} };
+      manifest = { voices: {}, learner: {} };
     }
+    if (learnerMode && !userTouched && catalog.length) selectLessonStories();
     if (catalog.length) renderList();
+    updateLearnerUi();
   }
 
   function corsFetch(url, timeoutMs) {
@@ -230,7 +254,9 @@
     sourceLabel = label;
     const keep = new Set(catalog.map((a) => a.id));
     selected = new Set([...selected].filter((id) => keep.has(id)));
-    if (!userTouched && catalog.length && selected.size === 0) selectLatest(Math.min(5, catalog.length), false);
+    if (!userTouched && catalog.length && selected.size === 0) {
+      if (!(learnerMode && selectLessonStories())) selectLatest(Math.min(5, catalog.length), false);
+    }
     renderList();
     if (status) $('listStatus').textContent = status;
   }
@@ -342,7 +368,14 @@
         badge.textContent = 'Spanish';
         body.appendChild(badge);
       }
-      if (prebuiltEntry(a.id, currentVoice())) {
+      if (learnerMode) {
+        if (learnerEntry(a.id, currentVoice())) {
+          const les = document.createElement('span');
+          les.className = 'badge badge-lesson';
+          les.textContent = 'Lesson';
+          body.appendChild(les);
+        }
+      } else if (prebuiltEntry(a.id, currentVoice())) {
         const inst = document.createElement('span');
         inst.className = 'badge badge-instant';
         inst.textContent = 'Instant';
@@ -432,6 +465,15 @@
     }
     return 'Fight Back News - ' + day + ' (' + n + ' articles).mp3';
   }
+  function learnerFileName(d, articles) {
+    const n = (articles || []).length;
+    return 'Fight Back News - Spanish Learner - ' + isoDay(d) + ' (' + n + (n === 1 ? ' article' : ' articles') + ').mp3';
+  }
+  function learnerTagTitle(articles, today) {
+    const when = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    if (articles.length === 1) return 'Spanish Learner — ' + (articles[0].title || 'Untitled');
+    return 'Spanish Learner — ' + when + ' (' + articles.length + ' articles)';
+  }
   function tagTitle(articles, today) {
     if (articles.length === 1) return articles[0].title || 'Untitled';
     const when = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
@@ -491,10 +533,14 @@
     const li = $('log').children[i];
     if (li) li.className = state;
   }
-  const PICKER_CONTROLS = ['latest3', 'latest5', 'latest10', 'filter', 'clearSel', 'voiceSelect', 'build'];
+  const PICKER_CONTROLS = ['latest3', 'latest5', 'latest10', 'filter', 'clearSel', 'voiceSelect', 'build', 'learnerMode', 'learnerUseKokoro'];
+  function learnerBlocksBuild() {
+    return learnerMode && !currentVoice().startsWith('kokoro-');
+  }
   function setBuilding(on) {
     building = on;
-    PICKER_CONTROLS.forEach((id) => { $(id).disabled = on; });
+    PICKER_CONTROLS.forEach((id) => { if ($(id)) $(id).disabled = on; });
+    if (!on && $('build')) $('build').disabled = learnerBlocksBuild();
     if (!on) updateCount();
     else document.querySelectorAll('#articleList input[type=checkbox]').forEach((box) => { box.disabled = true; });
     $('cancel').hidden = !on;
@@ -535,7 +581,9 @@
     $('voiceSelect').addEventListener('change', () => {
       saveVoice(currentVoice());
       updateFirstNote();
+      if (learnerMode && !userTouched && catalog.length) selectLessonStories();
       if (catalog.length) renderList();
+      updateLearnerUi();
     });
   }
 
@@ -698,6 +746,10 @@
       $('countHint').classList.remove('warn');
       return;
     }
+    if (learnerMode) {
+      await buildLearner(articles);
+      return;
+    }
     cancelRequested = false;
     setBuilding(true);
     $('feedAlert').hidden = true;
@@ -848,6 +900,149 @@
     }
   }
 
+  function showLearnerMessage(text) {
+    $('progressBox').hidden = false;
+    $('log').innerHTML = '';
+    $('cancel').hidden = true;
+    setProgress(0, '');
+    setStatus(text);
+  }
+
+  async function buildLearner(articles) {
+    const voiceId = currentVoice();
+    if (!voiceId.startsWith('kokoro-')) {
+      showLearnerMessage('Spanish Learner Mode uses prebuilt Kokoro lessons. Switch the Voice to Kokoro, then tap Build digest.');
+      return;
+    }
+    const withLesson = articles.filter((a) => learnerEntry(a.id, voiceId));
+    if (!withLesson.length) {
+      showLearnerMessage('None of the selected stories has a Spanish lesson yet. Pick stories marked with the Lesson badge.');
+      return;
+    }
+    cancelRequested = false;
+    setBuilding(true);
+    $('feedAlert').hidden = true;
+    $('progressBox').hidden = false;
+    $('log').innerHTML = '';
+    $('firstNote').hidden = true;
+    setStatus('Fetching Spanish lessons...');
+    setProgress(0, '');
+    const t0 = performance.now();
+    try {
+      logItems(articles);
+      const today = new Date();
+      const fetched = [];
+      let failed = 0;
+      for (let i = 0; i < articles.length; i++) {
+        if (cancelRequested) throw new Error('cancelled');
+        const entry = learnerEntry(articles[i].id, voiceId);
+        if (!entry) continue;
+        markItem(i, 'on');
+        try {
+          fetched.push({ idx: i, bytes: await fetchPrebuiltMp3(entry) });
+          markItem(i, 'ok');
+        } catch (e) {
+          failed++;
+          markItem(i, '');
+        }
+        setProgress(fetched.length / withLesson.length, '');
+      }
+      if (cancelRequested) throw new Error('cancelled');
+      if (!fetched.length) {
+        showLearnerMessage('The Spanish lessons could not be downloaded. Check your connection and try again.');
+        return;
+      }
+      const chunks = [];
+      fetched.forEach((f, j) => {
+        chunks.push(f.bytes);
+        chunks.push(silentMp3(j < fetched.length - 1 ? 2.0 : 1.0));
+      });
+      const used = fetched.map((f) => articles[f.idx]);
+      const cover = await loadCover();
+      const id3 = self.Id3.tag({
+        title: learnerTagTitle(used, today),
+        artist: 'Fight Back! News',
+        albumArtist: 'Fight Back! News',
+        album: 'Fight Back! News Spanish Learner',
+        year: String(today.getFullYear()),
+        cover: cover
+      });
+      const blob = new Blob([id3, ...chunks], { type: 'audio/mpeg' });
+      chunks.length = 0;
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = URL.createObjectURL(blob);
+      const name = learnerFileName(today, used);
+      $('preview').src = lastUrl;
+      $('download').href = lastUrl;
+      $('download').setAttribute('download', name);
+      $('outName').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + ' MB · from the ' + sourceLabel;
+      $('outBox').hidden = false;
+      const elapsedSec = (performance.now() - t0) / 1000;
+      const elapsedLabel = fmtBuildTime(elapsedSec);
+      setProgress(1, 'ready in ' + elapsedLabel);
+      const skipped = articles.length - fetched.length;
+      let msg = 'Ready in ' + elapsedLabel + ' (' + fetched.length + (fetched.length === 1 ? ' lesson' : ' lessons');
+      if (skipped > 0) msg += '; ' + skipped + ' skipped without prebuilt lesson';
+      msg += ').';
+      if (failed > 0) msg += ' ' + failed + ' lesson' + (failed === 1 ? '' : 's') + ' could not be downloaded.';
+      setStatus(msg);
+      try { localStorage.setItem('fbdigest-built', '1'); } catch (e) { /* private mode */ }
+    } catch (e) {
+      if (e.message === 'cancelled' || cancelRequested) {
+        setStatus($('outBox').hidden ? 'Cancelled. Nothing was saved.' : 'Cancelled. Your earlier digest is still below.');
+        setProgress(0, '');
+      } else {
+        setStatus('Something went wrong: ' + e.message);
+      }
+    } finally {
+      try { if ($('outBox').hidden && !localStorage.getItem('fbdigest-built')) $('firstNote').hidden = false; } catch (e) { /* private mode */ }
+      document.querySelectorAll('#log li.on').forEach((li) => { li.className = ''; });
+      setBuilding(false);
+    }
+  }
+
+  /* ---------- Spanish Learner Mode toggle ---------- */
+  function readLearnerMode() {
+    try { return localStorage.getItem(LEARNER_KEY) === '1'; } catch (e) { return false; }
+  }
+  function saveLearnerMode(on) {
+    try { localStorage.setItem(LEARNER_KEY, on ? '1' : '0'); } catch (e) { /* private mode */ }
+  }
+  function updateLearnerUi() {
+    const box = $('learnerMode');
+    if (box) box.checked = learnerMode;
+    const hint = $('learnerPiperHint');
+    if (hint) hint.hidden = !learnerBlocksBuild();
+    if ($('build') && !building) $('build').disabled = learnerBlocksBuild();
+    const note = $('firstNote');
+    if (note && learnerMode) note.hidden = true;
+  }
+  function setLearnerMode(on, fromUser) {
+    learnerMode = !!on;
+    if (fromUser) saveLearnerMode(learnerMode);
+    if (learnerMode && !userTouched && catalog.length) selectLessonStories();
+    if (!learnerMode && fromUser) {
+      try { if ($('outBox').hidden && !localStorage.getItem('fbdigest-built')) $('firstNote').hidden = false; } catch (e) { /* private mode */ }
+    }
+    if (catalog.length) renderList();
+    updateLearnerUi();
+  }
+  if ($('learnerMode')) {
+    $('learnerMode').addEventListener('change', () => setLearnerMode($('learnerMode').checked, true));
+  }
+  if ($('learnerUseKokoro')) {
+    $('learnerUseKokoro').addEventListener('click', () => {
+      const sel = $('voiceSelect');
+      if (!sel) return;
+      sel.value = DEFAULT_VOICE;
+      saveVoice(DEFAULT_VOICE);
+      updateFirstNote();
+      if (learnerMode && !userTouched && catalog.length) selectLessonStories();
+      if (catalog.length) renderList();
+      updateLearnerUi();
+    });
+  }
+
   function cancel() {
     if (!building) return;
     cancelRequested = true;
@@ -910,12 +1105,14 @@
   }
 
   try { if (localStorage.getItem('fbdigest-built')) $('firstNote').hidden = true; } catch (e) { /* private mode */ }
+  learnerMode = readLearnerMode();
+  updateLearnerUi();
   loadCover();
   loadManifest();
   loadArticles();
 
   // Exposed for automated checks only; no effect on normal use.
-  self.__digestTest = { articleText, makeScript, parseFeed, parseWriteAs, mdToHtml, fileName, tagTitle, safeName, isSpanish, currentVoice, loadManifest, prebuiltEntry };
+  self.__digestTest = { articleText, makeScript, parseFeed, parseWriteAs, mdToHtml, fileName, tagTitle, safeName, isSpanish, currentVoice, loadManifest, prebuiltEntry, learnerEntry };
   Object.defineProperty(self.__digestTest, 'manifest', { get: () => manifest });
   Object.defineProperty(self.__digestTest, 'catalog', { get: () => catalog });
   Object.defineProperty(self.__digestTest, 'selected', { get: () => selectedArticles() });
