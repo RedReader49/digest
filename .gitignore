@@ -6,3 +6,5 @@
 speedtest*
 __pycache__/
 *.pyc
+/audio/
+_site/

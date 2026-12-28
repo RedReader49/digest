@@ -27,6 +27,43 @@
   let userTouched = false;
   let coverBytes = null;
   let coverPromise = null;
+  const MANIFEST_URL = 'audio/manifest.json';
+  // Single 144-byte silent MPEG-2 Layer 3 frame (24 kHz, mono, 48 kbps, 24 ms, main_data_begin=0)
+  const SILENT_24K_48K_B64 = '//NkxAAAAANIAAAAAExBTUVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
+  let silentFrame24k = null;
+  let manifest = { voices: {} };
+
+  function silentMp3(seconds) {
+    if (!silentFrame24k) {
+      const bin = atob(SILENT_24K_48K_B64);
+      silentFrame24k = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) silentFrame24k[i] = bin.charCodeAt(i);
+    }
+    const frames = Math.max(1, Math.round(seconds / 0.024));
+    const out = new Uint8Array(frames * silentFrame24k.length);
+    for (let i = 0; i < frames; i++) out.set(silentFrame24k, i * silentFrame24k.length);
+    return out;
+  }
+
+  function prebuiltEntry(articleId, voiceId) {
+    if (!voiceId || !voiceId.startsWith('kokoro-')) return null;
+    const byVoice = manifest && manifest.voices && manifest.voices[voiceId];
+    const entry = byVoice && byVoice[articleId];
+    return (entry && typeof entry.file === 'string' && entry.file) ? entry : null;
+  }
+
+  async function loadManifest() {
+    try {
+      const res = await fetch(MANIFEST_URL, { cache: 'no-store' });
+      if (!res.ok) { manifest = { voices: {} }; return; }
+      const data = await res.json();
+      manifest = (data && typeof data === 'object' && data.voices && typeof data.voices === 'object')
+        ? data : { voices: {} };
+    } catch (e) {
+      manifest = { voices: {} };
+    }
+    if (catalog.length) renderList();
+  }
 
   function corsFetch(url, timeoutMs) {
     const ctrl = new AbortController();
@@ -305,6 +342,12 @@
         badge.textContent = 'Spanish';
         body.appendChild(badge);
       }
+      if (prebuiltEntry(a.id, currentVoice())) {
+        const inst = document.createElement('span');
+        inst.className = 'badge badge-instant';
+        inst.textContent = 'Instant';
+        body.appendChild(inst);
+      }
       const title = document.createElement('span');
       title.className = 'article-title';
       title.textContent = a.title || 'Untitled';
@@ -487,24 +530,34 @@
     $('voiceSelect').addEventListener('change', () => {
       saveVoice(currentVoice());
       updateFirstNote();
+      if (catalog.length) renderList();
     });
   }
 
   /* ---------- build ---------- */
-  async function runVoiceBuild(articles, script, voiceId) {
-    const chunks = [];
+  function fmtBuildTime(sec) {
+    if (sec < 10) return Math.max(0.1, sec).toFixed(1) + 's';
+    return fmtTime(sec);
+  }
+
+  function articleHead(a) {
+    let head = speakable(a.title || 'Untitled');
+    if (a.date) head += ' Published ' + longDate(a.date, false) + '.';
+    if (a.author) head += ' By ' + speakable(a.author);
+    return head;
+  }
+
+  async function ensureWorker(voiceId, onMp3) {
     const voiceLabel = voiceId === 'piper-ljspeech' ? 'Piper voice' : 'Kokoro voice';
+    const onLoad = (m) => { if (m.total) setStatus('Loading the ' + voiceLabel + '... ' + Math.round(100 * m.loaded / m.total) + '%'); };
     if (!speech) {
       setStatus('Loading the ' + voiceLabel + '...');
-      speech = new Speech({
-        load: (m) => { if (m.total) setStatus('Loading the ' + voiceLabel + '... ' + Math.round(100 * m.loaded / m.total) + '%'); },
-        mp3: (m) => { if (!cancelRequested) chunks.push(m.bytes); }
-      });
+      speech = new Speech({ load: onLoad, mp3: onMp3 });
       await speech.ask({ type: 'init', voice: voiceId });
       activeWorkerVoice = voiceId;
     } else {
-      speech.h.load = (m) => { if (m.total) setStatus('Loading the ' + voiceLabel + '... ' + Math.round(100 * m.loaded / m.total) + '%'); };
-      speech.h.mp3 = (m) => { if (!cancelRequested) chunks.push(m.bytes); };
+      speech.h.load = onLoad;
+      speech.h.mp3 = onMp3;
       if (activeWorkerVoice !== voiceId) {
         setStatus('Loading the ' + voiceLabel + '...');
         await speech.ask({ type: 'init', voice: voiceId });
@@ -512,6 +565,11 @@
       }
     }
     if (cancelRequested) throw new Error('cancelled');
+  }
+
+  async function runVoiceBuild(articles, script, voiceId) {
+    const chunks = [];
+    await ensureWorker(voiceId, (m) => { if (!cancelRequested) chunks.push(m.bytes); });
 
     const speakParts = script.filter((p) => p.kind === 'speak');
     const counted = await speech.ask({ type: 'count', texts: speakParts.map((p) => p.text) });
@@ -521,7 +579,7 @@
     const t0 = performance.now();
 
     await speech.ask({ type: 'begin', kbps: KBPS });
-    const onChunk = (m) => {
+    speech.h.mp3 = (m) => {
       if (cancelRequested) return;
       chunks.push(m.bytes);
       if (m.chunk) {
@@ -531,7 +589,6 @@
         setProgress(doneChunks / totalChunks, doneChunks > 2 ? 'about ' + fmtTime(left) + ' left' : 'estimating...');
       }
     };
-    speech.h.mp3 = onChunk;
 
     for (const part of script) {
       if (cancelRequested) throw new Error('cancelled');
@@ -548,6 +605,74 @@
     }
     await speech.ask({ type: 'end' });
     if (cancelRequested) throw new Error('cancelled');
+    return { chunks, elapsedSec: (performance.now() - t0) / 1000 };
+  }
+
+  async function fetchPrebuiltMp3(entry) {
+    const res = await fetch(entry.file, { cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const buf = await res.arrayBuffer();
+    if (!buf || !buf.byteLength) throw new Error('empty');
+    return new Uint8Array(buf);
+  }
+
+  async function runMixedKokoroBuild(articles, prebuiltBytes, voiceId, t0) {
+    const missingIdx = [];
+    const speakPairs = [];
+    for (let i = 0; i < articles.length; i++) {
+      if (prebuiltBytes[i]) continue;
+      missingIdx.push(i);
+      speakPairs.push({ idx: i, head: articleHead(articles[i]), body: articleText(articles[i].html) });
+    }
+
+    let currentBuf = [];
+    await ensureWorker(voiceId, (m) => { if (!cancelRequested) currentBuf.push(m.bytes); });
+
+    const texts = [];
+    speakPairs.forEach((p) => { texts.push(p.head); texts.push(p.body); });
+    const counted = await speech.ask({ type: 'count', texts });
+    const totalChunks = counted.chunks.reduce((a, c) => a + c, 0) || 1;
+    let doneChunks = 0;
+    const tSynth = performance.now();
+
+    speech.h.mp3 = (m) => {
+      if (cancelRequested) return;
+      currentBuf.push(m.bytes);
+      if (m.chunk) {
+        doneChunks++;
+        const el = (performance.now() - tSynth) / 1000;
+        const left = el / doneChunks * (totalChunks - doneChunks);
+        setProgress(doneChunks / totalChunks, doneChunks > 2 ? 'about ' + fmtTime(left) + ' left' : 'estimating...');
+      }
+    };
+
+    const generated = new Map();
+    for (const pair of speakPairs) {
+      if (cancelRequested) throw new Error('cancelled');
+      currentBuf = [];
+      markItem(pair.idx, 'on');
+      setStatus('Generating article ' + (pair.idx + 1) + ' of ' + articles.length + ': ' + (articles[pair.idx].title || 'Untitled'));
+      await speech.ask({ type: 'begin', kbps: KBPS });
+      let r = await speech.ask({ type: 'speak', text: pair.head });
+      if (r.type === 'cancelled') throw new Error('cancelled');
+      await speech.ask({ type: 'silence', seconds: 0.7 });
+      r = await speech.ask({ type: 'speak', text: pair.body });
+      if (r.type === 'cancelled') throw new Error('cancelled');
+      await speech.ask({ type: 'end' });
+      if (cancelRequested) throw new Error('cancelled');
+      generated.set(pair.idx, currentBuf.slice());
+      markItem(pair.idx, 'ok');
+    }
+
+    const chunks = [];
+    for (let i = 0; i < articles.length; i++) {
+      if (prebuiltBytes[i]) chunks.push(prebuiltBytes[i]);
+      else {
+        const g = generated.get(i) || [];
+        for (let j = 0; j < g.length; j++) chunks.push(g[j]);
+      }
+      chunks.push(silentMp3(i < articles.length - 1 ? 2.0 : 1.0));
+    }
     return { chunks, elapsedSec: (performance.now() - t0) / 1000 };
   }
 
@@ -571,29 +696,91 @@
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* optional */ }
 
     const requestedVoice = currentVoice();
+    const tBuildStart = performance.now();
     let usedFallback = false;
     let fallbackReason = '';
+    let instantCount = 0;
+    let generatedCount = 0;
     try {
       logItems(articles);
       const today = new Date();
-      const script = makeScript(articles, today);
+      let result = null;
 
-      let result;
-      try {
-        result = await runVoiceBuild(articles, script, requestedVoice);
-      } catch (err) {
-        if (cancelRequested || err.message === 'cancelled' || !requestedVoice.startsWith('kokoro-')) {
-          throw err;
+      // Check for prebuilt instant MP3s when a Kokoro voice is selected
+      const prebuiltBytes = new Array(articles.length).fill(null);
+      if (requestedVoice.startsWith('kokoro-')) {
+        const candidates = [];
+        articles.forEach((a, i) => {
+          const entry = prebuiltEntry(a.id, requestedVoice);
+          if (entry) candidates.push({ idx: i, entry });
+        });
+        if (candidates.length > 0) {
+          setStatus('Fetching ' + candidates.length + ' instant ' + (candidates.length === 1 ? 'article' : 'articles') + '...');
+          let fetchedDone = 0;
+          await Promise.all(candidates.map(async (c) => {
+            if (cancelRequested) return;
+            markItem(c.idx, 'on');
+            try {
+              const bytes = await fetchPrebuiltMp3(c.entry);
+              if (cancelRequested) return;
+              prebuiltBytes[c.idx] = bytes;
+              instantCount++;
+              markItem(c.idx, 'ok');
+            } catch (e) {
+              markItem(c.idx, '');
+            } finally {
+              fetchedDone++;
+              setProgress(fetchedDone / articles.length, '');
+            }
+          }));
+          if (cancelRequested) throw new Error('cancelled');
         }
-        // Automatic fallback from Kokoro to Piper
-        usedFallback = true;
-        fallbackReason = (err && err.message) ? err.message : 'unavailable';
-        if (speech) { speech.terminate(); speech = null; activeWorkerVoice = null; }
-        activeWorkerVoice = null;
-        logItems(articles);
-        setProgress(0, '');
-        setStatus('Kokoro could not run on this device (' + fallbackReason + '). Switching to Piper (fast / light)...');
-        result = await runVoiceBuild(articles, script, 'piper-ljspeech');
+      }
+
+      generatedCount = articles.length - instantCount;
+
+      if (instantCount === articles.length) {
+        // All-instant assembly: never initialize or load the 88 MB ONNX worker
+        const chunks = [];
+        for (let i = 0; i < articles.length; i++) {
+          chunks.push(prebuiltBytes[i]);
+          chunks.push(silentMp3(i < articles.length - 1 ? 2.0 : 1.0));
+        }
+        result = { chunks, elapsedSec: (performance.now() - tBuildStart) / 1000 };
+      } else if (instantCount > 0) {
+        // Mixed build: combine fetched instant MP3s with on-device Kokoro generation for missing articles
+        try {
+          result = await runMixedKokoroBuild(articles, prebuiltBytes, requestedVoice, tBuildStart);
+        } catch (err) {
+          if (cancelRequested || err.message === 'cancelled') throw err;
+          // Automatic fallback to Piper for all articles so sample rate stays uniform
+          usedFallback = true;
+          fallbackReason = (err && err.message) ? err.message : 'unavailable';
+          instantCount = 0;
+          generatedCount = articles.length;
+          if (speech) { speech.terminate(); speech = null; activeWorkerVoice = null; }
+          logItems(articles);
+          setProgress(0, '');
+          setStatus('Kokoro could not run on this device (' + fallbackReason + '). Switching to Piper (fast / light)...');
+          result = await runVoiceBuild(articles, makeScript(articles, today), 'piper-ljspeech');
+        }
+      } else {
+        // Full on-device build (Piper, offline, or no prebuilt stories selected)
+        const script = makeScript(articles, today);
+        try {
+          result = await runVoiceBuild(articles, script, requestedVoice);
+        } catch (err) {
+          if (cancelRequested || err.message === 'cancelled' || !requestedVoice.startsWith('kokoro-')) {
+            throw err;
+          }
+          usedFallback = true;
+          fallbackReason = (err && err.message) ? err.message : 'unavailable';
+          if (speech) { speech.terminate(); speech = null; activeWorkerVoice = null; }
+          logItems(articles);
+          setProgress(0, '');
+          setStatus('Kokoro could not run on this device (' + fallbackReason + '). Switching to Piper (fast / light)...');
+          result = await runVoiceBuild(articles, script, 'piper-ljspeech');
+        }
       }
 
       const chunks = result.chunks;
@@ -616,10 +803,17 @@
       $('download').setAttribute('download', name);
       $('outName').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + ' MB · from the ' + sourceLabel;
       $('outBox').hidden = false;
-      setProgress(1, 'built in ' + fmtTime(result.elapsedSec));
-      setStatus(usedFallback
-        ? 'Done. ' + articles.length + (articles.length === 1 ? ' article' : ' articles') + ' (built with Piper fallback).'
-        : 'Done. ' + articles.length + (articles.length === 1 ? ' article.' : ' articles.'));
+      const elapsedLabel = fmtBuildTime(result.elapsedSec);
+      setProgress(1, 'ready in ' + elapsedLabel);
+      if (instantCount === articles.length) {
+        setStatus('Ready in ' + elapsedLabel + ' (' + instantCount + ' instant).');
+      } else if (instantCount > 0) {
+        setStatus('Ready in ' + elapsedLabel + ' (' + instantCount + ' instant, ' + generatedCount + ' generated on device).');
+      } else if (usedFallback) {
+        setStatus('Done. ' + articles.length + (articles.length === 1 ? ' article' : ' articles') + ' (built with Piper fallback).');
+      } else {
+        setStatus('Done. ' + articles.length + (articles.length === 1 ? ' article.' : ' articles.'));
+      }
       try { localStorage.setItem('fbdigest-built', '1'); } catch (e) { /* private mode */ }
     } catch (e) {
       if (e.message === 'cancelled' || cancelRequested) {
@@ -703,10 +897,12 @@
 
   try { if (localStorage.getItem('fbdigest-built')) $('firstNote').hidden = true; } catch (e) { /* private mode */ }
   loadCover();
+  loadManifest();
   loadArticles();
 
   // Exposed for automated checks only; no effect on normal use.
-  self.__digestTest = { articleText, makeScript, parseFeed, parseWriteAs, mdToHtml, fileName, tagTitle, safeName, isSpanish, currentVoice };
+  self.__digestTest = { articleText, makeScript, parseFeed, parseWriteAs, mdToHtml, fileName, tagTitle, safeName, isSpanish, currentVoice, loadManifest, prebuiltEntry };
+  Object.defineProperty(self.__digestTest, 'manifest', { get: () => manifest });
   Object.defineProperty(self.__digestTest, 'catalog', { get: () => catalog });
   Object.defineProperty(self.__digestTest, 'selected', { get: () => selectedArticles() });
 })();

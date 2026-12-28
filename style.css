@@ -1052,3 +1052,55 @@ html[data-theme="win95"] h1 {
   background: linear-gradient(90deg, #000080, #1084d0);
   font-size: 1.05rem;
 }
+
+/* ---------- Instant prebuilt audio badge ---------- */
+.badge-instant {
+  font-weight: 600;
+  opacity: 1;
+  color: #14532d;
+  border-color: #16a34a;
+  background: #dcfce7;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .badge-instant {
+    color: #bbf7d0;
+    border-color: #22c55e;
+    background: rgba(22, 163, 74, .22);
+  }
+}
+html[data-theme="snes"] .badge-instant {
+  color: #062814;
+  background: #6bf29c;
+  border-color: #19c463;
+}
+html[data-theme="matrix"] .badge-instant {
+  color: #00ff41;
+  background: rgba(0, 255, 65, .14);
+  border-color: #00ff41;
+}
+html[data-theme="osrs"] .badge-instant {
+  color: #153c15;
+  background: #b9dfa8;
+  border-color: #2f6b2f;
+}
+html[data-theme="ios6"] .badge-instant {
+  color: #14532d;
+  background: #e3f7e8;
+  border-color: #34a853;
+}
+html[data-theme="aero"] .badge-instant {
+  color: #0d4a28;
+  background: #e1f6e9;
+  border-color: #2e8b57;
+}
+html[data-theme="win95"] .badge-instant {
+  color: #004d00;
+  background: #e6ffe6;
+  border-color: #008000;
+  border-radius: 0;
+}
+html[data-theme="win95"] .article:has(input:checked) .badge-instant {
+  color: #ffff00;
+  background: transparent;
+  border-color: #ffff00;
+}
