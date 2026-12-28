@@ -350,8 +350,6 @@ def fetch_articles(limit: int) -> list[dict]:
                 if aid in seen:
                     continue
                 seen.add(aid)
-                if is_spanish(p.get("language") or "", title):
-                    continue
                 date = parse_iso_date(p.get("created") or "")
                 authors = p.get("authors") or []
                 raw_author = (authors[0].get("name") or "") if authors and isinstance(authors[0], dict) else ""
@@ -379,8 +377,6 @@ def fetch_articles(limit: int) -> list[dict]:
         ns_dc = "{http://purl.org/dc/elements/1.1/}creator"
         for idx, item in enumerate(root.findall(".//item")):
             title = plain(item.findtext("title") or "")
-            if is_spanish("", title):
-                continue
             guid = (item.findtext("guid") or item.findtext("link") or f"rss-{idx}").strip()
             if guid in seen:
                 continue

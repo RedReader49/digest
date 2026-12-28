@@ -50,7 +50,7 @@ jobs:
           restore-keys: |
             digest-audio-
 
-      - name: Prebuild Kokoro MP3s for latest 20 English stories
+      - name: Prebuild Kokoro MP3s for latest 20 stories
         run: python3 scripts/prebuild-audio.py --limit 20 --max-minutes 55
 
       - name: Stage static site into _site
