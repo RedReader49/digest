@@ -127,10 +127,12 @@ def plain(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def speakable(s: str) -> str:
+def speakable(s: str, preserve_acronyms: bool = False) -> str:
     t = re.sub(r"https?://\S+|www\.\S+", "", s, flags=re.I)
     t = re.sub(r"\S+@\S+\.\S+", "", t)
     for pat, rep in ABBR:
+        if preserve_acronyms and pat.pattern == r"\bFRSO\b":
+            continue
         t = pat.sub(rep, t)
     t = re.sub(r"[#*_|<>{}\\^~\x60=+]", " ", t)
     t = re.sub(r"\s+([,.;:!?])", r"\1", t)
@@ -258,7 +260,7 @@ def _collect_blocks(node: _Node, out: list[str]) -> None:
             _collect_blocks(c, out)
 
 
-def article_text(html_str: str) -> str:
+def article_text(html_str: str, preserve_acronyms: bool = False) -> str:
     parser = _MiniDom()
     parser.feed(html_str or "")
     parser.close()
@@ -279,7 +281,7 @@ def article_text(html_str: str) -> str:
         blocks = [re.sub(r"\s+", " ", _node_text(parser.root)).strip()]
 
     cleaned = [
-        speakable(b) for b in blocks
+        speakable(b, preserve_acronyms=preserve_acronyms) for b in blocks
         if b and not BOILER_RE.match(b) and re.search(r"[a-z]", b, re.I)
     ]
     return " ".join(c for c in cleaned if c)
@@ -745,7 +747,8 @@ def content_hash_for(head: str, body: str, voice_id: str, spanish: bool) -> str:
 
 # ---------- Spanish Learner Mode (prebuilt bilingual lessons) ----------
 
-LEARNER_VERSION = "learner-v1"
+LEARNER_VERSION = "learner-v5"
+LEARNER_MAX_UNITS = 12
 LEARNER_DIRS = {
     "kokoro-af_heart": "learner-af_heart",
     "kokoro-am_michael": "learner-am_michael",
@@ -786,6 +789,8 @@ def split_sentences(text: str) -> list[str]:
             # Next piece starts lowercase: not a real sentence boundary.
             if rest and rest[0].islower():
                 continue
+        if m.group(0) == "!" and re.search(r"Fight Back$", clean[start:m.start()], re.I) and re.match(r"News\b", rest, re.I):
+            continue
         raw.append(clean[start:end].strip())
         start = end
     tail = clean[start:].strip()
@@ -842,15 +847,38 @@ such than that their theirs them themselves then there these they this those tho
 under until upon very were what when where which while whom whose will with within without would
 your yours yourself year years published circulating following week weeks month months time times today yesterday people told says
 according still also back well went going gets getting take takes took want wants know knows
+monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december published author organization organisation
 """.split())
 
 
-def extract_vocab_candidates(sentences: list[str], limit: int = 14) -> list[str]:
+SPANISH_STOPWORDS = set("""
+para pero como esta este estos estas esto ese esa esos esas
+desde hasta sobre entre cuando donde porque aunque tambien también
+todo toda todos todas otro otra otros otras mismo misma sido siendo estar
+tiene tienen habia había fueron sera será son sus del las los una unos unas
+por con sin tras ante bajo contra segun según durante mediante
+ellos ellas nosotros ustedes usted ella dice dijo dicen haber
+lunes martes miercoles miércoles jueves viernes sabado sábado domingo enero febrero marzo abril mayo junio julio agosto septiembre setiembre octubre noviembre diciembre publicado publicada
+""".split())
+
+
+ORGANIZING_WORDS = set("""
+strike strikes striker strikers worker workers union unions organize organizer organizers organizing organisation organization
+protest protests protester protesters march marches rally rallies picket pickets solidarity community communities
+demand demands fight fights struggle struggles campaign campaigns boycott boycotts tenant tenants housing wages wage
+contract contracts layoff layoffs budget austerity police immigrant immigrants rights justice liberation
+huelga huelgas trabajador trabajadores sindicato sindicatos organizar organizador organizadores protesta protestas
+marcha marchas manifestacion manifestación manifestantes solidaridad comunidad comunidades demanda demandas
+lucha luchas campana campaña vivienda salario salarios contrato policia policía inmigrante inmigrantes derechos justicia
+""".split())
+
+
+def extract_vocab_candidates(sentences: list[str], limit: int = 14, spanish: bool = False) -> list[str]:
     counts: dict[str, int] = {}
     first_seen: dict[str, int] = {}
     pos = 0
-    for sent in sentences:
-        tokens = re.findall(r"[A-Za-z][A-Za-z'\u2019-]*", sent)
+    for sent in glossary_pattern_sub(sentences):
+        tokens = re.findall(r"[^\W\d_](?:[^\W\d_]|['\u2019-])*", sent)
         for i, tok in enumerate(tokens):
             pos += 1
             word = tok.replace("\u2019", "'")
@@ -860,76 +888,513 @@ def extract_vocab_candidates(sentences: list[str], limit: int = 14) -> list[str]
             low = low.strip("'-")
             if len(low) < 4 or not low.isalpha():
                 continue
-            if low in LEARNER_STOPWORDS:
+            if low in LEARNER_STOPWORDS or (spanish and low in SPANISH_STOPWORDS):
                 continue
             if word.isupper():
                 continue  # acronyms
-            if i > 0 and word[0].isupper():
-                continue  # proper noun mid-sentence
+            if word[0].isupper():
+                continue  # proper noun, including author and organization names
             if low not in counts:
                 counts[low] = 0
                 first_seen[low] = pos
             counts[low] += 1
-    ranked = sorted(counts, key=lambda w: (-counts[w], first_seen[w]))
+    def rank_key(w: str):
+        boost = 0 if w in ORGANIZING_WORDS else 1
+        return (boost, -counts[w], first_seen[w])
+    ranked = sorted(counts, key=rank_key)
     return ranked[:limit]
 
 
+
 _TRANSLATOR = None
+_TRANSLATOR_KIND = None
+_OPUS = {}
+
+
+_NAME_CONNECTORS = {"de", "del", "la", "las", "los", "el", "of", "the", "and", "y", "da", "do", "on", "para", "for"}
+_ORG_CUE = re.compile(r"\b(Organization|Organisation|Organización|Coalition|Coalición|Network|Red|Campaign|Campaña|Union|Unión|Committee|Comité|Party|Partido|Association|Asociación|Council|Consejo|Movement|Movimiento|Front|Frente|News|Noticiero|Action)\b", re.I)
+_NAME_SKIP_START = {"the", "a", "an", "la", "el", "los", "las", "un", "una", "on", "in", "at", "for", "and", "de", "del"}
+
+
+def opus_model_root() -> Path:
+    env = os.environ.get("DIGEST_OPUS_DIR")
+    if env:
+        return Path(env).expanduser()
+    cached = Path.home() / ".cache" / "digest-opus-ct2"
+    if (cached / "opus-mt-es-en-ct2-int8" / "model.bin").exists():
+        return cached
+    local = Path("/workspace/digest-v3-verify/translators")
+    if (local / "opus-mt-es-en-ct2-int8" / "model.bin").exists():
+        return local
+    return cached
+
+
+def _load_opus(direction: str):
+    if direction in _OPUS:
+        return _OPUS[direction]
+    import ctranslate2
+    import sentencepiece as spm
+    d = opus_model_root() / f"opus-mt-{direction}-ct2-int8"
+    needed = ["model.bin", "source.spm", "target.spm"]
+    missing = [name for name in needed if not (d / name).exists()]
+    if missing:
+        raise FileNotFoundError(f"Opus model missing in {d}: {', '.join(missing)}")
+    # int8 inference occasionally produced corrupted text; int16 uses the same
+    # stored model and was consistent in repeated runs.
+    translator = ctranslate2.Translator(
+        str(d), device="cpu", inter_threads=1, intra_threads=4, compute_type="int16",
+    )
+    source = spm.SentencePieceProcessor(model_file=str(d / "source.spm"))
+    target = spm.SentencePieceProcessor(model_file=str(d / "target.spm"))
+    _OPUS[direction] = (translator, source, target)
+    return _OPUS[direction]
 
 
 def get_translator():
-    """Lazily load argostranslate (only when a learner MP3 actually needs building)."""
-    global _TRANSLATOR
-    if _TRANSLATOR is None:
-        os.environ.setdefault("ARGOS_CHUNK_TYPE", "MINISBD")
-        os.environ.setdefault("ARGOS_DEVICE_TYPE", "cpu")
-        from argostranslate import translate as argos_translate  # noqa: WPS433 (lazy on purpose)
-        _TRANSLATOR = argos_translate
+    """Lazily load Opus-MT. Fall back to Argos only if Opus cannot load."""
+    global _TRANSLATOR, _TRANSLATOR_KIND
+    if _TRANSLATOR is not None:
+        return _TRANSLATOR
+    try:
+        _load_opus("en-es")
+        _load_opus("es-en")
+        _TRANSLATOR = "opus"
+        _TRANSLATOR_KIND = "opus"
+        print("Spanish Learner translator: Opus-MT CTranslate2 int8 (CPU)")
+        return _TRANSLATOR
+    except Exception as exc:
+        print(f"Opus-MT failed to load ({exc}); falling back to Argos", file=sys.stderr)
+    os.environ.setdefault("ARGOS_CHUNK_TYPE", "MINISBD")
+    os.environ.setdefault("ARGOS_DEVICE_TYPE", "cpu")
+    from argostranslate import translate as argos_translate  # noqa: WPS433
+    _TRANSLATOR = argos_translate
+    _TRANSLATOR_KIND = "argos"
     return _TRANSLATOR
 
 
-def translate_en_es(text: str) -> str:
-    tr = get_translator()
-    out = tr.translate(text, "en", "es")
+def _opus_translate(text: str, direction: str) -> str:
+    translator, source, target = _load_opus(direction)
+    tokens = source.encode(text, out_type=str) + ["</s>"]
+    result = translator.translate_batch([tokens], beam_size=4, max_decoding_length=256)
+    return target.decode(result[0].hypotheses[0]).strip()
+
+
+def _raw_translate(text: str, src: str, dst: str) -> str:
+    get_translator()
+    if _TRANSLATOR_KIND == "opus":
+        out = _opus_translate(text, f"{src}-{dst}")
+    else:
+        out = _TRANSLATOR.translate(text, src, dst)
     return re.sub(r"\s+", " ", str(out or "")).strip()
+
+
+# Official names used in learner lessons. Add new English/Spanish pairs here.
+# Matching is case-insensitive; aliases are other spellings of the same name.
+PROTECTED_TERM_GLOSSARY = {
+    "Freedom Road Socialist Organization": {
+        "es": "Organización Socialista Camino de la Libertad",
+        "aliases": ["Organización Socialista Camino para la Libertad"],
+        "es_article": "la",
+        "use_article": True,
+        "es_requires_article": True,
+    },
+    "FRSO": {
+        "es": "OSCL",
+        "aliases": [],
+        "es_article": "la",
+        "use_article": True,
+    },
+    "Fight Back! News": {
+        "es": "Noticiero ¡Lucha y Resiste!",
+        "aliases": ["Fight Back News Service", "Fight Back News", "Fight Back! News Service", "Noticiero Lucha y Resiste"],
+        "es_article": "el",
+        "use_article": False,
+    },
+    "Fight Back!": {
+        "es": "¡Lucha y Resiste!",
+        "aliases": ["Lucha y Resiste"],
+        "es_article": "el",
+        "use_article": False,
+    },
+}
+
+
+def _glossary_name_regex() -> tuple:
+    lookup = {}
+    for en, entry in PROTECTED_TERM_GLOSSARY.items():
+        for name in [en, entry["es"], *entry.get("aliases", [])]:
+            lookup[name.lower()] = en
+    keys = sorted(lookup, key=len, reverse=True)
+    # Don't let the exclamation mark of "Fight Back!" hide a longer name.
+    alternatives = "|".join(re.escape(k).replace(r"\ ", r"\s+") for k in keys)
+    rx = re.compile(r"(?<!\w)(?:" + alternatives + r")(?!\w)", re.I)
+    return rx, lookup
+
+
+_GLOSSARY_FORMS, _GLOSSARY_LOOKUP = _glossary_name_regex()
+_GLOSSARY_WITH_ARTICLE = re.compile(
+    r"(?:(?<!\w)(?P<article>the|la|el|del|al)\s+)?(?P<name>" + _GLOSSARY_FORMS.pattern + r")",
+    re.I,
+)
+
+
+class _RestoredTerm(str):
+    def __new__(cls, value, en_key, dst):
+        obj = super().__new__(cls, value)
+        obj.en_key = en_key
+        obj.dst = dst
+        return obj
+
+
+def glossary_pattern_sub(sentences: list[str]) -> list[str]:
+    return [_GLOSSARY_FORMS.sub(" ", sent) for sent in sentences]
+
+
+def _at_sentence_start(text: str, index: int) -> bool:
+    before = text[:index].rstrip()
+    return not before or before[-1] in '.!?¡¿"“:'
+
+
+def _placeholder(i: int) -> str:
+    return f"XNAME{i}X"
+
+
+def protect_names(text: str, src: str, dst: str) -> tuple[str, list[str]]:
+    """Replace known org names and capitalized multi-word names with placeholders."""
+    restores: list[str] = []
+    protected = text
+
+    def replace_glossary(m: re.Match) -> str:
+        name = m.group("name")
+        article = m.group("article")
+        en_key = _GLOSSARY_LOOKUP[re.sub(r"\s+", " ", name.lower())]
+        entry = PROTECTED_TERM_GLOSSARY[en_key]
+        official = entry["es"] if dst == "es" else en_key
+
+        prefix = ""
+        consumed_article = bool(article)
+        if consumed_article and not entry.get("use_article"):
+            # Keep contractions meaningful: "del Noticiero" -> "de <name>".
+            prefix = {"del": "de ", "al": "a "}.get(article.lower(), "")
+        value = official
+        if consumed_article and entry.get("use_article"):
+            if dst == "es":
+                art = entry["es_article"]
+                if article.lower() == "del" and art == "el":
+                    value = "del " + official
+                elif article.lower() == "al" and art == "el":
+                    value = "al " + official
+                else:
+                    prefix = {"del": "de ", "al": "a "}.get(article.lower(), "")
+                    value = art + " " + official
+            elif en_key == "Freedom Road Socialist Organization":
+                prefix = {"del": "de ", "al": "a "}.get(article.lower(), "")
+                value = "the " + official
+            else:
+                # "la OSCL" -> "FRSO"
+                prefix = {"del": "de ", "al": "a "}.get(article.lower(), "")
+
+            if value != official and _at_sentence_start(m.string, m.start()):
+                value = value[0].upper() + value[1:]
+
+        # Reuse one placeholder for identical restorations.
+        for idx, existing in enumerate(restores):
+            if isinstance(existing, _RestoredTerm) and existing == value and existing.en_key == en_key:
+                return prefix + _placeholder(idx)
+        idx = len(restores)
+        restores.append(_RestoredTerm(value, en_key, dst))
+        return prefix + _placeholder(idx)
+
+    protected = _GLOSSARY_WITH_ARTICLE.sub(replace_glossary, protected)
+
+    token_re = re.compile(r"[^\W\d_](?:[^\W\d_]|['\u2019-])*")
+    matches = list(token_re.finditer(protected))
+    spans: list[tuple[int, int]] = []
+    i = 0
+    while i < len(matches):
+        word = matches[i].group(0)
+        if (not word[0].isupper()) or word.startswith("XNAME") or word.lower() in _NAME_SKIP_START:
+            i += 1
+            continue
+        j = i
+        caps = 1
+        k = i + 1
+        while k < len(matches):
+            nxt = matches[k].group(0)
+            between = protected[matches[k - 1].end():matches[k].start()]
+            if between.strip() and not between.isspace():
+                break
+            if nxt[0].isupper() and not nxt.startswith("XNAME"):
+                caps += 1
+                j = k
+                k += 1
+                continue
+            if nxt.lower() in _NAME_CONNECTORS and nxt[:1].islower() and k + 1 < len(matches):
+                after = matches[k + 1].group(0)
+                gap = protected[matches[k].end():matches[k + 1].start()]
+                if after[0].isupper() and (not gap.strip() or gap.isspace()):
+                    k += 1
+                    continue
+            break
+        span_text = protected[matches[i].start():matches[j].end()]
+        if caps >= 2 and _ORG_CUE.search(span_text):
+            spans.append((matches[i].start(), matches[j].end()))
+            i = j + 1
+        else:
+            i += 1
+    for start, end in reversed(spans):
+        original = protected[start:end]
+        if original.startswith("XNAME"):
+            continue
+        ph = _placeholder(len(restores))
+        restores.append(original)
+        protected = protected[:start] + ph + protected[end:]
+    return protected, restores
+
+
+def restore_names(text: str, restores: list[str]) -> str:
+    out = text
+    for i, name in enumerate(restores):
+        ph = _placeholder(i)
+        if not isinstance(name, _RestoredTerm):
+            out = re.sub(re.escape(ph), lambda m, name=name: str(name), out, flags=re.I)
+            continue
+        entry = PROTECTED_TERM_GLOSSARY[name.en_key]
+        official = entry["es"] if name.dst == "es" else name.en_key
+        rx = re.compile(r"(?:(?<!\w)(?P<article>the|la|el|del|al)\s+)?(?<!\w)" + re.escape(ph) + r"(?!\w)", re.I)
+
+        def put(m: re.Match, name=name, entry=entry, official=official) -> str:
+            article = m.group("article") or ""
+            low = article.lower()
+            if name != official:
+                # The source article was included, so use the target-language article.
+                value = str(name)
+                if low in ("del", "al"):
+                    conn = "de" if low == "del" else "a"
+                    if name.dst == "es":
+                        bare = value.split(" ", 1)[-1]
+                        fem = entry["es_article"] == "la"
+                        value = f"{conn} la {bare}" if fem else ("del " if conn == "de" else "al ") + bare
+                    else:
+                        value = conn + " " + value[0].lower() + value[1:]
+                return value
+            if not article:
+                if name.dst == "es" and entry.get("es_requires_article"):
+                    art = entry["es_article"]
+                    if _at_sentence_start(m.string, m.start()):
+                        art = art.capitalize()
+                    return art + " " + official
+                return official
+            if name.dst == "es":
+                if not entry.get("use_article") and official.startswith("¡"):
+                    return official
+                fem = entry["es_article"] == "la"
+                if fem:
+                    fixed = {"del": "de la", "al": "a la"}.get(low, "la")
+                else:
+                    fixed = {"del": "del", "al": "al"}.get(low, "el")
+                if article[0].isupper():
+                    fixed = fixed[0].upper() + fixed[1:]
+                return fixed + " " + official
+            if name.en_key == "FRSO" or not entry.get("use_article"):
+                return official
+            return article + " " + official
+
+        out = rx.sub(put, out)
+    # Avoid duplicate punctuation after names that already end in !.
+    out = re.sub(r"(Resiste!|Fight Back!)(?:!|\.)(?=\s|$)", r"\1", out)
+    return re.sub(r"\s+", " ", out).strip()
+
+
+def _translate_with_names(text: str, src: str, dst: str) -> str:
+    protected, restores = protect_names(text, src, dst)
+    required = [_placeholder(i) for i, name in enumerate(restores) if isinstance(name, _RestoredTerm)]
+    for attempt in range(3):
+        out = _raw_translate(protected, src, dst)
+        missing = [ph for ph in required if ph.lower() not in out.lower()]
+        if not missing and "▁" not in out:
+            break
+        if attempt == 2 and (missing or "▁" in out):
+            raise RuntimeError("Translation dropped a protected name or produced invalid text")
+    return restore_names(out, restores)
+
+
+def translate_en_es(text: str) -> str:
+    return _translate_with_names(text, "en", "es")
+
+
+def translate_es_en(text: str) -> str:
+    return _translate_with_names(text, "es", "en")
 
 
 def clean_vocab_translation(en: str, es: str) -> str:
     t = (es or "").strip().strip(".!?,;:\"'\u00bf\u00a1").strip()
-    t = re.sub(r"^(el|la|los|las|un|una)\s+", "", t, flags=re.I)
+    while True:
+        nxt = re.sub(r"^(el|la|los|las|un|una|y)\s+", "", t, flags=re.I)
+        if nxt == t:
+            break
+        t = nxt
     if not t or len(t) > 40 or len(t.split()) > 3:
         return ""
     if t.lower() == en.lower():
         return ""
     if re.search(r"\d", t):
         return ""
+    if not re.fullmatch(r"[^\W\d_]+(?:[ '\u2019-][^\W\d_]+)*", t, flags=re.I):
+        return ""
     return t.lower()
 
 
-def build_vocab(sentences: list[str], want_min: int = 6, want_max: int = 8) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
-    seen_es: set[str] = set()
-    for en in extract_vocab_candidates(sentences):
-        es = clean_vocab_translation(en, translate_en_es(en))
-        if not es or es in seen_es:
+def clean_vocab_english(es: str, en: str) -> str:
+    t = (en or "").strip()
+    t = t.strip(".!?,;:")
+    t = t.strip(chr(34) + chr(39)).strip()
+    t = re.sub(r"^(the|a|an)\s+", "", t, flags=re.I)
+    if not t or len(t) > 40 or len(t.split()) > 3:
+        return ""
+    if t.lower() == es.lower():
+        return ""
+    if re.search(r"\d", t):
+        return ""
+    if not re.fullmatch(r"[^\W\d_]+(?:[ '\u2019-][^\W\d_]+)*", t, flags=re.I):
+        return ""
+    return t.lower()
+
+
+def _fold(text: str) -> str:
+    import unicodedata
+    decomposed = unicodedata.normalize("NFD", (text or "").lower())
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return re.sub(r"[^a-z]", "", stripped)
+
+
+def _similar_word(a: str, b: str) -> bool:
+    fa, fb = _fold(a), _fold(b)
+    if not fa or not fb:
+        return False
+    if fa == fb:
+        return True
+    if fa.rstrip("s") == fb.rstrip("s") and min(len(fa), len(fb)) >= 4:
+        return True
+    if fa.endswith("es") and fa[:-2] == fb:
+        return True
+    if fb.endswith("es") and fb[:-2] == fa:
+        return True
+    return False
+
+
+def _gloss_in_text(haystack: str, gloss: str) -> bool:
+    folded_hay = _fold(haystack)
+    parts = [p for p in re.split(r"\s+", gloss.strip()) if p]
+    if not parts:
+        return False
+    for part in parts:
+        stem = _fold(part)
+        if len(stem) < 3:
             continue
-        seen_es.add(es)
-        out.append((en, es))
+        if stem.endswith("s") and len(stem) > 4:
+            stem = stem[:-1]
+        if stem not in folded_hay:
+            return False
+    return True
+
+
+def _sentence_for_word(sentences: list[str], word: str) -> str:
+    needle = word.lower()
+    for sent in sentences:
+        if re.search(r"(?<!\w)" + re.escape(needle) + r"(?!\w)", sent.lower()):
+            return sent
+    return sentences[0] if sentences else word
+
+
+def is_glossary_vocab(en: str, es: str) -> bool:
+    for value in (en, es):
+        v = (value or "").strip().lower()
+        if v in _GLOSSARY_LOOKUP or _GLOSSARY_FORMS.search(value or ""):
+            return True
+    return False
+
+
+def build_vocab(sentences: list[str], want_min: int = 6, want_max: int = 8, spanish_source: bool = False) -> list[tuple[str, str]]:
+    """Pick vocab, translate in sentence context, and drop pairs that fail a back-translation check."""
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    context_cache: dict[str, str] = {}
+    for word in extract_vocab_candidates(sentences, spanish=spanish_source):
+        context = _sentence_for_word(sentences, word)
+        if context not in context_cache:
+            context_cache[context] = translate_es_en(context) if spanish_source else translate_en_es(context)
+        translated_context = context_cache[context]
+        if spanish_source:
+            es = word.lower()
+            en = clean_vocab_english(es, _raw_translate(word, "es", "en"))
+            if is_glossary_vocab(en, es):
+                continue
+            if not en or es in seen:
+                continue
+            back = clean_vocab_translation(en, _raw_translate(en, "en", "es"))
+            if not back or not _similar_word(back, es):
+                continue
+            if not _gloss_in_text(translated_context, en):
+                continue
+            seen.add(es)
+            out.append((en, es))
+        else:
+            en = word.lower()
+            es = clean_vocab_translation(en, _raw_translate(word, "en", "es"))
+            if is_glossary_vocab(en, es):
+                continue
+            if not es or es in seen:
+                continue
+            back = clean_vocab_english(es, _raw_translate(es, "es", "en"))
+            if not back or not _similar_word(back, en):
+                continue
+            if not _gloss_in_text(translated_context, es):
+                continue
+            seen.add(es)
+            out.append((en, es))
         if len(out) >= want_max:
             break
     return out
 
 
-def learner_hash_for(head: str, body: str, voice_id: str) -> str:
+def normalize_spanish_lesson_names(text: str) -> str:
+    """Use official Spanish glossary names on the original Spanish side as well."""
+    def change(m: re.Match) -> str:
+        name = m.group("name")
+        article = m.group("article") or ""
+        key = _GLOSSARY_LOOKUP[re.sub(r"\s+", " ", name.lower())]
+        entry = PROTECTED_TERM_GLOSSARY[key]
+        official = entry["es"]
+        if not article:
+            return official
+        low = article.lower()
+        if low == "the":
+            low = entry["es_article"]
+        fem = entry["es_article"] == "la"
+        if low in ("del", "al"):
+            fixed = (("de la" if low == "del" else "a la") if fem else low)
+        else:
+            fixed = entry["es_article"]
+        if article[0].isupper() and fixed[:1].islower():
+            fixed = fixed[0].upper() + fixed[1:]
+        return fixed + " " + official
+
+    return _GLOSSARY_WITH_ARTICLE.sub(change, text)
+
+
+def learner_hash_for(head: str, body: str, voice_id: str, spanish_source: bool = False, max_units: int = LEARNER_MAX_UNITS) -> str:
     payload = "\n".join([
         LEARNER_VERSION,
+        f"units:{max_units}",
+        "source:" + ("es" if spanish_source else "en"),
         voice_id,
         VOICES[voice_id][0],
         SPANISH_VOICES[voice_id][0],
         SPANISH_ESPEAK,
         f"sent:en1.0|0.55|es{LEARNER_SLOW_ES}|0.65|es1.0|1.0",
         f"vocab:es{LEARNER_VOCAB_ES}|0.45|en1.0|0.45|es1.0|0.85",
-        "argos:translate-en_es:minisbd",
+        "opus-mt-ct2-int8:en-es+es-en:official-names+vocab-check",
         head,
         body,
     ])
@@ -943,6 +1408,9 @@ def synth_segment_pcm(
     spanish: bool,
     speed: float,
 ) -> np.ndarray:
+    # Learner audio only: Spanish eSpeak otherwise reads OSCL as one word.
+    if spanish:
+        text = re.sub(r"\bOSCL\b", "O S C L", text)
     tok_lists = phonemize_kokoro(split_text(text), spanish=spanish)
     spd = np.array([speed], dtype=np.float32)
     waves: list[np.ndarray] = []
@@ -968,17 +1436,39 @@ def synth_learner_pcm(
     es_voice: np.ndarray,
     pairs: list[tuple[str, str]],
     vocab: list[tuple[str, str]],
+    excerpt_note: str = "",
+    timings_out: list | None = None,
 ) -> np.ndarray:
     parts: list[np.ndarray] = []
-    parts.append(synth_segment_pcm(session, en_voice, LEARNER_INTRO, False, 1.0))
-    parts.append(learner_silence(0.7))
+
+    def add(pcm: np.ndarray) -> None:
+        parts.append(pcm)
+
+    def elapsed() -> float:
+        return sum(len(p) for p in parts) / float(SAMPLE_RATE)
+
+    add(synth_segment_pcm(session, en_voice, LEARNER_INTRO, False, 1.0))
+    add(learner_silence(0.7))
+    if excerpt_note:
+        add(synth_segment_pcm(session, en_voice, excerpt_note, False, 1.0))
+        add(learner_silence(0.6))
     for en, es in pairs:
-        parts.append(synth_segment_pcm(session, en_voice, en, False, 1.0))
-        parts.append(learner_silence(0.55))
-        parts.append(synth_segment_pcm(session, es_voice, es, True, LEARNER_SLOW_ES))
-        parts.append(learner_silence(0.65))
-        parts.append(synth_segment_pcm(session, es_voice, es, True, 1.0))
-        parts.append(learner_silence(1.0))
+        en_start = elapsed()
+        add(synth_segment_pcm(session, en_voice, en, False, 1.0))
+        add(learner_silence(0.55))
+        slow_start = elapsed()
+        add(synth_segment_pcm(session, es_voice, es, True, LEARNER_SLOW_ES))
+        add(learner_silence(0.65))
+        normal_start = elapsed()
+        add(synth_segment_pcm(session, es_voice, es, True, 1.0))
+        add(learner_silence(1.0))
+        if timings_out is not None:
+            timings_out.append({
+                "enStartSec": round(en_start, 2),
+                "slowEsStartSec": round(slow_start, 2),
+                "normalEsStartSec": round(normal_start, 2),
+                "endSec": round(elapsed(), 2),
+            })
     if vocab:
         parts.append(synth_segment_pcm(session, en_voice, LEARNER_VOCAB_INTRO, False, 1.0))
         parts.append(learner_silence(0.8))
@@ -992,9 +1482,21 @@ def synth_learner_pcm(
     return np.concatenate(parts)
 
 
-def learner_units(head: str, body: str) -> list[str]:
-    units = split_sentences(head)
-    units.extend(split_sentences(body))
+def learner_units(head: str, body: str, title: str = "") -> list[str]:
+    """Lesson sentences: the title, then body sentences. Drop date and byline lines."""
+    title_text = speakable(title or "", preserve_acronyms=True)
+    if not title_text:
+        # Fall back to the spoken head, minus Published/Publicado and By/Por tails.
+        title_text = re.split(r"\s+(?:Published|Publicado|By|Por)\s+", head or "", maxsplit=1)[0].strip()
+    units = split_sentences(title_text)
+    for sent in split_sentences(body):
+        if re.match(r"^(Published|Publicado|By|Por)\b", sent.strip(), flags=re.I):
+            continue
+        # "Noticiero ¡Lucha y Resiste!" ends with !, but the next clause continues in lowercase.
+        if units and sent[:1].islower():
+            units[-1] = (units[-1] + " " + sent).strip()
+            continue
+        units.append(sent)
     return units
 
 
@@ -1011,7 +1513,13 @@ def main() -> int:
         "--learner-limit",
         type=int,
         default=5,
-        help="Number of latest English stories to prebuild as Spanish Learner Mode lessons (default: 5, 0 disables)",
+        help="Number of latest stories, English and Spanish, to prebuild as Spanish Learner Mode lessons (default: 5, 0 disables)",
+    )
+    ap.add_argument(
+        "--learner-sentences",
+        type=int,
+        default=LEARNER_MAX_UNITS,
+        help="Maximum sentences per lesson, counting the title line (default: 12)",
     )
     ap.add_argument(
         "--max-minutes",
@@ -1025,6 +1533,9 @@ def main() -> int:
         return 2
     if args.learner_limit < 0:
         print("--learner-limit must be >= 0", file=sys.stderr)
+        return 2
+    if args.learner_sentences < 1:
+        print("--learner-sentences must be >= 1", file=sys.stderr)
         return 2
 
     selected_voices = [v.strip() for v in args.voices.split(",") if v.strip()]
@@ -1179,7 +1690,7 @@ def main() -> int:
             if mp3_file.parent.name in regular_dirs and mp3_file.stem in window_sids:
                 referenced_abs.add(mp3_file.resolve())
 
-    # ---------- Spanish Learner Mode lessons (latest N English stories) ----------
+    # ---------- Spanish Learner Mode lessons (latest N stories, English and Spanish) ----------
     new_learner: dict[str, dict[str, dict]] = {v: {} for v in selected_voices}
     learner_built = 0
     learner_skipped = 0
@@ -1205,13 +1716,18 @@ def main() -> int:
         return True
 
     if args.learner_limit > 0 and learner_voices:
-        learner_items = [item for item in prepared if not item[5]][: args.learner_limit]
+        # Latest N stories, English and Spanish. Regular Instant MP3s are already finished above.
+        learner_items = prepared[: args.learner_limit]
         learner_window_sids = {sid for _, _, _, _, sid, _ in learner_items}
-        print(f"Spanish Learner Mode: {len(learner_items)} English stor{'y' if len(learner_items) == 1 else 'ies'} in window")
+        n_es = sum(1 for item in learner_items if item[5])
+        print(
+            f"Spanish Learner Mode: {len(learner_items)} stor{'y' if len(learner_items) == 1 else 'ies'} in window"
+            f" ({n_es} Spanish), first {args.learner_sentences} sentences"
+        )
         lesson_cache: dict[str, tuple[list[tuple[str, str]], list[tuple[str, str]]]] = {}
-        for lidx, (a, head, body, _h, sid, _sp) in enumerate(learner_items, 1):
+        for lidx, (a, head, body, _h, sid, spanish_source) in enumerate(learner_items, 1):
             aid = a["id"]
-            lhash = {v: learner_hash_for(head, body, v) for v in learner_voices}
+            lhash = {v: learner_hash_for(head, body, v, spanish_source, args.learner_sentences) for v in learner_voices}
             missing = []
             for v in learner_voices:
                 if keep_prev_learner(v, aid, sid, lhash[v]):
@@ -1230,16 +1746,36 @@ def main() -> int:
                 continue
             try:
                 if aid not in lesson_cache:
-                    units = learner_units(head, body)
-                    pairs = [(u, translate_en_es(u)) for u in units]
-                    pairs = [(en, es) for en, es in pairs if es]
-                    vocab = build_vocab(units)
-                    lesson_cache[aid] = (pairs, vocab)
+                    lesson_body = article_text(a["html"], preserve_acronyms=True) if a.get("html") else body
+                    units = learner_units(head, lesson_body, a.get("title") or "")
+                    excerpt = len(units) > args.learner_sentences
+                    units = units[: args.learner_sentences]
+                    pairs = []
+                    for u in units:
+                        if spanish_source:
+                            es = normalize_spanish_lesson_names(u)
+                            en = translate_es_en(u)
+                        else:
+                            en = u
+                            es = translate_en_es(u)
+                        if en and es:
+                            pairs.append((en, es))
+                    vocab = build_vocab(units, spanish_source=spanish_source)
+                    note = ""
+                    if excerpt:
+                        note = f"This lesson covers the first {args.learner_sentences} sentences."
+                    lesson_cache[aid] = (pairs, vocab, note)
                     print(
-                        f"[learner {lidx}/{len(learner_items)}] {aid}: {len(pairs)} sentences, vocab: "
+                        f"[learner {lidx}/{len(learner_items)}] {aid}: {len(pairs)} sentences"
+                        + (" (excerpt)" if excerpt else "")
+                        + (", Spanish source" if spanish_source else "")
+                        + ", vocab: "
                         + ", ".join(f"{en}={es}" for en, es in vocab)
                     )
-                pairs, vocab = lesson_cache[aid]
+                    for en, es in pairs:
+                        print(f"    EN: {en}")
+                        print(f"    ES: {es}")
+                pairs, vocab, note = lesson_cache[aid]
                 if not pairs:
                     raise RuntimeError("no sentences to translate")
             except Exception as exc:
@@ -1258,7 +1794,8 @@ def main() -> int:
                 abs_file, rel_file = learner_paths(v, sid)
                 t_v = time.monotonic()
                 sess = ensure_session()
-                pcm = synth_learner_pcm(sess, voice_tables[v], voice_tables["es:" + v], pairs, vocab)
+                timings: list = []
+                pcm = synth_learner_pcm(sess, voice_tables[v], voice_tables["es:" + v], pairs, vocab, note, timings)
                 encode_mp3(pcm, abs_file)
                 dur = round(len(pcm) / float(SAMPLE_RATE), 2)
                 size = abs_file.stat().st_size
@@ -1269,6 +1806,7 @@ def main() -> int:
                     "durationSec": dur,
                     "sentences": len(pairs),
                     "vocab": [{"en": en, "es": es} for en, es in vocab],
+                    "sentenceTimings": timings,
                 }
                 referenced_abs.add(abs_file.resolve())
                 learner_built += 1

@@ -5,11 +5,12 @@ on:
     branches:
       - main
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '0 */2 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -54,33 +55,58 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/argos-translate
-          key: argos-en-es-${{ runner.os }}-v1
+          key: argos-en-es-es-en-${{ runner.os }}-v1
           restore-keys: |
+            argos-en-es-es-en-
             argos-en-es-${{ runner.os }}-
 
-      - name: Ensure the English to Spanish Argos package is installed
+      - name: Ensure the English-Spanish Argos packages are installed
         env:
           ARGOS_CHUNK_TYPE: MINISBD
         run: |
           python3 - <<'PY'
           import argostranslate.package
 
-          def have_en_es():
+          def have(src, dst):
               return any(
-                  p.from_code == "en" and p.to_code == "es"
+                  p.from_code == src and p.to_code == dst
                   for p in argostranslate.package.get_installed_packages()
               )
 
-          if not have_en_es():
+          def ensure(src, dst):
+              if have(src, dst):
+                  return
               argostranslate.package.update_package_index()
               pkg = next(
                   p for p in argostranslate.package.get_available_packages()
-                  if p.from_code == "en" and p.to_code == "es"
+                  if p.from_code == src and p.to_code == dst
               )
               argostranslate.package.install_from_path(pkg.download())
-          assert have_en_es(), "en->es Argos package missing"
-          print("Argos en->es package ready")
+
+          ensure("en", "es")
+          ensure("es", "en")
+          assert have("en", "es"), "en->es Argos package missing"
+          assert have("es", "en"), "es->en Argos package missing"
+          print("Argos en->es and es->en packages ready")
           PY
+
+
+      - name: Restore cached Opus-MT int8 models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/digest-opus-ct2
+          key: opus-mt-en-es-es-en-ct2-int8-${{ runner.os }}-v1
+
+      - name: Prepare Opus-MT int8 models if the cache missed
+        env:
+          DIGEST_OPUS_DIR: ~/.cache/digest-opus-ct2
+        run: |
+          if [ -f "$HOME/.cache/digest-opus-ct2/opus-mt-en-es-ct2-int8/model.bin" ] && [ -f "$HOME/.cache/digest-opus-ct2/opus-mt-es-en-ct2-int8/model.bin" ]; then
+            echo "Opus-MT int8 models restored from cache"
+          else
+            python3 -m pip install --no-cache-dir "transformers==4.57.6" "huggingface_hub"
+            python3 scripts/prepare-opus-ct2.py
+          fi
 
       - name: Restore cached prebuilt audio
         uses: actions/cache@v4
@@ -90,14 +116,14 @@ jobs:
           restore-keys: |
             digest-audio-
 
-      - name: Prebuild Kokoro MP3s for latest 20 stories and Spanish Learner lessons for latest 5 English stories
+      - name: Prebuild Kokoro MP3s for latest 20 stories and Spanish Learner lessons for latest 5 stories
         run: python3 scripts/prebuild-audio.py --limit 20 --learner-limit 5 --max-minutes 55
 
       - name: Stage static site into _site
         run: |
           rm -rf _site
           mkdir -p _site
-          cp -a index.html style.css app.js speech.js id3.js tts-worker.js theme.js sw.js manifest.webmanifest cover.jpg LICENSES.txt COPYING.GPL3 COPYING.LGPL3 _site/
+          cp -a index.html style.css app.js speech.js id3.js storage.js tts-worker.js theme.js sw.js manifest.webmanifest cover.jpg LICENSES.txt COPYING.GPL3 COPYING.LGPL3 _site/
           cp -a icons vendor voice audio _site/
           touch _site/.nojekyll
 
@@ -109,6 +135,34 @@ jobs:
         with:
           path: _site
 
+      - name: Wait until the Pages artifact is visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 18); do
+            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '[.artifacts[] | select(.name=="github-pages" and .expired==false)] | length')
+            echo "attempt $i: visible github-pages artifacts=$count"
+            if [ "$count" -ge 1 ]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "The github-pages artifact was uploaded but never became visible to the API."
+          exit 1
+
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+
+      - name: Retry GitHub Pages deploy
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+      - name: Keep prebuilt audio cache if a later step fails
+        if: failure()
+        uses: actions/cache/save@v4
+        with:
+          path: audio
+          key: digest-audio-${{ github.run_id }}

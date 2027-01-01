@@ -70,3 +70,14 @@ NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPO
 NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Build-time translation models (not bundled with the site)
+--------------------------------------------------------
+6. Helsinki-NLP opus-mt-en-es and opus-mt-es-en
+   Licence: Creative Commons Attribution 4.0 International (CC-BY 4.0)
+            https://creativecommons.org/licenses/by/4.0/
+   Source:  https://huggingface.co/Helsinki-NLP/opus-mt-en-es
+            https://huggingface.co/Helsinki-NLP/opus-mt-es-en
+   Attribution: Language Technology Research Group, University of Helsinki (Helsinki-NLP).
+   Changes: Downloaded during the build and converted to CTranslate2 int8 for offline
+            Spanish Learner lesson translations.

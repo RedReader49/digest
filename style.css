@@ -1208,3 +1208,307 @@ html[data-theme="osrs"] button.linklike {
 }
 html[data-theme="snes"] button.linklike { color: #9fd0ff; }
 html[data-theme="osrs"] button.linklike { color: #ffff00; text-decoration: underline; }
+
+
+/* ---------- v4 features: Offline, Privacy, Light mode, Player, Chapters, Study Reader ---------- */
+.privacy-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.privacy-note p { margin: 4px 0 0; }
+.setting-row {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.setting-row p { margin: 6px 0 0; }
+.clear-box .danger-btn {
+  border: 1px solid #b00020;
+  color: #b00020;
+  background: transparent;
+}
+.offline-note {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-left: 4px solid #2b6cb0;
+  border-radius: 6px;
+  background: color-mix(in srgb, #2b6cb0 10%, transparent);
+  font-size: .95rem;
+}
+.quick button .est {
+  display: block;
+  font-size: .8rem;
+  font-weight: 400;
+  opacity: .85;
+  margin-top: 2px;
+}
+.learner-tools { margin-top: 10px; }
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.btn-row button { flex: 1 1 8.5rem; }
+
+.player-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+.skip-row, .speed-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.skip-row button { flex: 1 1 5rem; min-height: 40px; padding: 6px 10px; }
+.speed-btn {
+  flex: 1 1 3.2rem;
+  min-height: 40px;
+  padding: 6px 6px;
+  font-size: 15px;
+}
+.speed-btn.active {
+  font-weight: 700;
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.out-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.out-actions > * {
+  flex: 1 1 8.5rem;
+  text-align: center;
+  box-sizing: border-box;
+}
+.chapter-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chapter-btn {
+  width: 100%;
+  text-align: left;
+  font-size: 15px;
+  min-height: 38px;
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+#studyReader input[type="text"],
+#studyReader textarea,
+#studyReader input[type="file"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.badge-study {
+  color: #5b21b6;
+  background: #f3e8ff;
+  border-color: #7c3aed;
+  opacity: 1;
+}
+.study-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.study-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 6px;
+}
+.study-title-input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: 38px;
+  padding: 4px 8px;
+}
+.study-meta { white-space: nowrap; }
+.study-remove { min-height: 38px; padding: 4px 10px; font-size: 15px; }
+
+/* ----- Theme overrides for v4 controls (all 7 themes) ----- */
+html[data-theme="snes"] .privacy-note {
+  background: rgba(18, 10, 58, .85);
+  border: 2px solid #6a55ff;
+  border-radius: 0;
+  color: #f3f0ff;
+}
+html[data-theme="snes"] .offline-note {
+  background: #1a1268;
+  border: 2px solid #7dd3fc;
+  border-left: 6px solid #ffe14d;
+  border-radius: 0;
+  color: #fff;
+}
+html[data-theme="snes"] .clear-box .danger-btn {
+  color: #ffd0d0;
+  border: 2px solid #ff5c77;
+  background: #5a1224;
+}
+html[data-theme="snes"] .speed-btn.active {
+  background: #ffe14d;
+  color: #120a3a;
+  outline: 2px solid #fff;
+}
+html[data-theme="snes"] .badge-study {
+  color: #1b1147;
+  background: #e9d5ff;
+  border: 2px solid #c084fc;
+  border-radius: 0;
+}
+
+html[data-theme="matrix"] .privacy-note {
+  background: rgba(0, 255, 65, .06);
+  border: 1px solid rgba(0, 255, 65, .45);
+  border-radius: 0;
+  color: #a8ffbe;
+}
+html[data-theme="matrix"] .offline-note {
+  background: rgba(0, 255, 65, .1);
+  border: 1px solid #00ff41;
+  border-left: 4px solid #7df9ff;
+  border-radius: 0;
+  color: #c8ffd6;
+}
+html[data-theme="matrix"] .clear-box .danger-btn {
+  color: #ff8080;
+  border: 1px solid #ff5555;
+  background: rgba(255, 40, 40, .12);
+}
+html[data-theme="matrix"] .speed-btn.active {
+  background: #00ff41;
+  color: #030804;
+  outline: 1px solid #00ff41;
+}
+html[data-theme="matrix"] .badge-study {
+  color: #e8b4ff;
+  background: rgba(200, 100, 255, .15);
+  border-color: #d896ff;
+}
+
+html[data-theme="osrs"] .privacy-note {
+  background: #2f281e;
+  border: 2px solid #5a4a34;
+  border-radius: 0;
+  color: #e8dcb8;
+}
+html[data-theme="osrs"] .offline-note {
+  background: #2f281e;
+  border: 2px solid #7a633d;
+  border-left: 5px solid #ff981f;
+  border-radius: 0;
+  color: #ffff80;
+}
+html[data-theme="osrs"] .clear-box .danger-btn {
+  color: #ffb8b8;
+  border: 2px solid #a83232;
+  background: #4a1c1c;
+}
+html[data-theme="osrs"] .speed-btn.active {
+  background: #ff981f;
+  color: #1c1710;
+  outline: 2px solid #ffff00;
+}
+html[data-theme="osrs"] .badge-study {
+  color: #2b1447;
+  background: #e9d5ff;
+  border-color: #7c3aed;
+}
+
+html[data-theme="ios6"] .privacy-note {
+  background: #f2f4f8;
+  border: 1px solid #b8c0cc;
+  color: #1a2a44;
+}
+html[data-theme="ios6"] .offline-note {
+  background: #e8f1fb;
+  border: 1px solid #7ca3d6;
+  border-left: 4px solid #385487;
+  color: #1a2a44;
+}
+html[data-theme="ios6"] .clear-box .danger-btn {
+  color: #fff;
+  background: linear-gradient(#e05656, #b82525);
+  border: 1px solid #7a1414;
+}
+html[data-theme="ios6"] .speed-btn.active {
+  background: linear-gradient(#4a7ad1, #2753a6);
+  color: #fff;
+  outline: none;
+}
+
+html[data-theme="aero"] .privacy-note {
+  background: rgba(255, 255, 255, .82);
+  border: 1px solid rgba(20, 70, 110, .35);
+  color: #0d2233;
+}
+html[data-theme="aero"] .offline-note {
+  background: rgba(235, 248, 255, .9);
+  border: 1px solid rgba(30, 110, 170, .5);
+  border-left: 4px solid #1668b2;
+  color: #0d2233;
+}
+html[data-theme="aero"] .clear-box .danger-btn {
+  color: #8b0018;
+  border: 1px solid #b02038;
+  background: rgba(255, 235, 238, .9);
+}
+html[data-theme="aero"] .speed-btn.active {
+  background: #1668b2;
+  color: #fff;
+  outline: 2px solid #fff;
+}
+html[data-theme="aero"] .study-item {
+  background: rgba(255, 255, 255, .85);
+  color: #0d2233;
+}
+
+html[data-theme="win95"] .privacy-note,
+html[data-theme="win95"] .offline-note,
+html[data-theme="win95"] .study-item {
+  background: #ffffff;
+  color: #000000;
+  border: 2px solid #808080;
+  border-right-color: #fff;
+  border-bottom-color: #fff;
+  border-radius: 0;
+}
+html[data-theme="win95"] .offline-note {
+  background: #ffffe1;
+  border-left: 4px solid #000080;
+}
+html[data-theme="win95"] .clear-box .danger-btn {
+  color: #800000;
+  background: #c0c0c0;
+  border: 2px solid #fff;
+  border-right-color: #404040;
+  border-bottom-color: #404040;
+}
+html[data-theme="win95"] .speed-btn.active {
+  background: #000080;
+  color: #ffffff;
+  outline: none;
+}
+html[data-theme="win95"] .badge-study {
+  color: #4b0082;
+  background: #f0e6ff;
+  border-color: #4b0082;
+  border-radius: 0;
+  border-radius: 0;
+}

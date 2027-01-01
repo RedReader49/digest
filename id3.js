@@ -1,4 +1,4 @@
-/* ID3v2.3 tag writer. No dependencies. Prepend the result to an MP3 frame buffer. */
+/* ID3v2.3 tag writer with optional CHAP/CTOC chapter frames. No dependencies. Prepend the result to an MP3 frame buffer. */
 'use strict';
 (function (root) {
   function be32(n) {
@@ -50,7 +50,28 @@
     ]);
     return concat([ascii('APIC'), be32(body.length), new Uint8Array([0x00, 0x00]), body]);
   }
-  // info: { title, artist, albumArtist, album, year, cover } — cover is a Uint8Array JPEG, optional.
+  // ID3v2 Chapter frame (CHAP): elementId\0 + startMs + endMs + 0xFFFFFFFF + 0xFFFFFFFF + embedded TIT2.
+  function chapFrame(elementId, startMs, endMs, title) {
+    const idBytes = ascii(String(elementId || 'ch'));
+    const noOff = new Uint8Array([0xff, 0xff, 0xff, 0xff]);
+    const sMs = Math.max(0, Math.round(startMs || 0));
+    const eMs = Math.max(sMs, Math.round(endMs || sMs));
+    const sub = textFrame('TIT2', title || elementId);
+    const body = concat([idBytes, new Uint8Array([0x00]), be32(sMs), be32(eMs), noOff, noOff, sub]);
+    return concat([ascii('CHAP'), be32(body.length), new Uint8Array([0x00, 0x00]), body]);
+  }
+  // ID3v2 Table of Contents frame (CTOC): top-level ordered list of chapter elementIds.
+  function ctocFrame(childIds) {
+    const parts = [ascii('toc'), new Uint8Array([0x00, 0x03, childIds.length & 0xff])];
+    for (const cid of childIds) {
+      parts.push(ascii(cid), new Uint8Array([0x00]));
+    }
+    parts.push(textFrame('TIT2', 'Chapters'));
+    const body = concat(parts);
+    return concat([ascii('CTOC'), be32(body.length), new Uint8Array([0x00, 0x00]), body]);
+  }
+  // info: { title, artist, albumArtist, album, year, cover, chapters }
+  // chapters: optional array of { title, startMs, endMs }
   function tag(info) {
     const frames = [
       textFrame('TIT2', info.title),
@@ -60,9 +81,18 @@
       textFrame('TYER', String(info.year || ''))
     ];
     if (info.cover && info.cover.length) frames.push(apicFrame(info.cover));
+    if (Array.isArray(info.chapters) && info.chapters.length > 0) {
+      const childIds = [];
+      info.chapters.forEach((ch, idx) => {
+        const cid = 'ch' + (idx + 1);
+        childIds.push(cid);
+        frames.push(chapFrame(cid, ch.startMs, ch.endMs, ch.title));
+      });
+      frames.push(ctocFrame(childIds));
+    }
     const body = concat(frames);
     const header = concat([ascii('ID3'), new Uint8Array([0x03, 0x00, 0x00]), synchsafe(body.length)]);
     return concat([header, body]);
   }
-  root.Id3 = { tag, textFrame, apicFrame, synchsafe, be32 };
+  root.Id3 = { tag, textFrame, apicFrame, chapFrame, ctocFrame, synchsafe, be32 };
 })(typeof self !== 'undefined' ? self : globalThis);

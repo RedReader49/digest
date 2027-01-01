@@ -33,6 +33,12 @@
 
   <section class="settings" id="settings" aria-labelledby="h-settings">
     <h2 id="h-settings">Settings</h2>
+
+    <div id="privacyBox" class="privacy-note">
+      <strong>What this app can see / who sees your request</strong>
+      <p class="small">Fetching the news list shows your IP address to the feed host (Write.as / Fight Back! News), just like visiting any website. Audio is made on your phone — nothing is sent anywhere else. For zero network requests, paste or upload text in <strong>Study Reader</strong> below.</p>
+    </div>
+
     <label class="block" for="themeSelect">Theme</label>
     <select id="themeSelect">
       <option value="default">Default</option>
@@ -43,6 +49,28 @@
       <option value="aero">Glass Aero</option>
       <option value="win95">Windows 95</option>
     </select>
+
+    <div class="setting-row">
+      <label class="learner-toggle" for="lightModeToggle">
+        <input id="lightModeToggle" type="checkbox" aria-describedby="lightModeNote">
+        <span>Light mode (older phones)</span>
+      </label>
+      <p id="lightModeNote" class="hint small">Uses Piper by default — faster and lower memory so older or low-RAM phones don't crash mid-build.</p>
+    </div>
+
+    <div class="setting-row">
+      <button type="button" id="shareFeed">Share feed file (.xml)</button>
+      <p id="shareFeedHint" class="hint small" aria-live="polite">Export loaded stories as a tiny .xml file you can AirDrop, Signal, or Bluetooth to coworkers.</p>
+    </div>
+
+    <div class="setting-row clear-box">
+      <label class="learner-toggle" for="clearVoiceModel">
+        <input id="clearVoiceModel" type="checkbox">
+        <span>Also delete voice model (~125 MB)</span>
+      </label>
+      <p><button type="button" id="clearAllBtn" class="danger-btn">Clear local cache &amp; history</button></p>
+      <p id="clearStatus" class="hint small" aria-live="polite"></p>
+    </div>
   </section>
 
   <div id="update" class="update" hidden role="status">
@@ -50,17 +78,19 @@
     <button id="updateBtn" type="button">Reload</button>
   </div>
 
+  <div id="offlineNote" class="offline-note" hidden role="status" aria-live="polite"></div>
+
   <div id="feedAlert" class="alert" hidden role="alert">
     <strong>Feed unavailable.</strong>
     <span id="feedAlertText">The news list could not be reached.</span>
-    You can paste or upload a saved feed below.
+    You can paste or upload a saved feed or raw text below.
   </div>
 
-  <h2 id="h-quick">Quick start</h2>
+  <h2 id="h-quick">Commute Mix</h2>
   <div class="quick" role="group" aria-labelledby="h-quick">
-    <button type="button" id="latest3">Latest 3</button>
-    <button type="button" id="latest5">Latest 5</button>
-    <button type="button" id="latest10">Latest 10</button>
+    <button type="button" id="latest3">Latest 3 <span class="est" id="est3"></span></button>
+    <button type="button" id="latest5">Latest 5 <span class="est" id="est5"></span></button>
+    <button type="button" id="latest10">Latest 10 <span class="est" id="est10"></span></button>
   </div>
   <p id="countHint" class="hint" aria-live="polite"></p>
 
@@ -91,6 +121,14 @@
       </label>
       <p id="learnerHint" class="hint small">Mini Spanish lesson: each sentence in English, then slower Spanish, then normal Spanish, with key words at the end.</p>
       <p id="learnerPiperHint" class="hint small learner-warn" hidden>Spanish Learner Mode uses prebuilt Kokoro lessons. <button type="button" id="learnerUseKokoro" class="linklike">Switch to Kokoro</button></p>
+      <div id="learnerTools" class="learner-tools" hidden>
+        <div class="btn-row">
+          <button type="button" id="copyVocabTop">Copy vocab list</button>
+          <button type="button" id="downloadVocabTop">Download vocab (.txt)</button>
+        </div>
+        <p id="learnerVocabStatus" class="hint small" aria-live="polite"></p>
+        <p id="learnerLoopNote" class="hint small">Spanish loop tip: use the -15s button in the player below to repeat any slower → normal Spanish pair. Per-sentence auto-loop will unlock once prebuilt lessons include sentence timestamps.</p>
+      </div>
     </div>
   </div>
 
@@ -109,12 +147,53 @@
   <section id="outBox" hidden aria-labelledby="h-out">
     <h2 id="h-out">Your digest</h2>
     <audio id="preview" controls preload="metadata" aria-label="Digest preview"></audio>
-    <p><a id="download" class="button wide" href="#" download>Download MP3</a></p>
+    <p id="resumeHint" class="hint small" hidden aria-live="polite"></p>
+    <div class="player-controls" aria-label="Playback controls">
+      <div class="skip-row">
+        <button type="button" id="skipBack" aria-label="Back 15 seconds">-15s</button>
+        <button type="button" id="skipFwd" aria-label="Forward 15 seconds">+15s</button>
+      </div>
+      <div class="speed-row" role="group" aria-label="Playback speed">
+        <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
+        <button type="button" class="speed-btn" data-rate="1">1x</button>
+        <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
+        <button type="button" class="speed-btn" data-rate="1.5">1.5x</button>
+        <button type="button" class="speed-btn" data-rate="2">2x</button>
+      </div>
+    </div>
+    <div class="out-actions">
+      <a id="download" class="button" href="#" download>Download MP3</a>
+      <button type="button" id="shareMp3">Share MP3</button>
+      <button type="button" id="copyShowNotes">Copy show notes</button>
+    </div>
+    <div id="outVocabRow" class="btn-row" hidden>
+      <button type="button" id="copyVocabOut">Copy vocab list</button>
+      <button type="button" id="downloadVocabOut">Download vocab (.txt)</button>
+    </div>
+    <p id="outActionHint" class="hint small" aria-live="polite"></p>
+    <details id="chapterBox" hidden>
+      <summary>Chapters</summary>
+      <ol id="chapterList" class="chapter-list"></ol>
+    </details>
     <p id="outName" class="small"></p>
   </section>
 
+  <details id="studyReader">
+    <summary>Study Reader — paste text or upload .txt / .md <span id="studyBadge" class="badge badge-study" hidden></span></summary>
+    <p class="hint small">Turn essays, flyers, meeting minutes, or strike bulletins into audio completely offline — never touches a network URL.</p>
+    <label class="block" for="studyTitle">Title (optional)</label>
+    <input id="studyTitle" type="text" placeholder="e.g. Strike Bulletin #4" autocomplete="off">
+    <label class="block" for="studyText">Paste raw text or Markdown</label>
+    <textarea id="studyText" placeholder="Paste any text here..." spellcheck="false"></textarea>
+    <p><button type="button" id="studyAdd">Add to queue</button></p>
+    <label class="block" for="studyFiles">Or upload .txt / .md file(s)</label>
+    <input type="file" id="studyFiles" accept=".txt,.md,text/plain,text/markdown" multiple>
+    <p id="studyHint" class="hint small" aria-live="polite"></p>
+    <div id="studyQueueList" class="study-queue" aria-label="Study Reader queue"></div>
+  </details>
+
   <details id="fallback">
-    <summary>Feed won't load? Use a saved feed</summary>
+    <summary>Feed won't load? Use a saved feed (.xml)</summary>
     <label class="block" for="feedFile">Upload a saved feed file (.xml)</label>
     <input type="file" id="feedFile" accept=".xml,.rss,application/rss+xml,application/xml,text/xml">
     <label class="block" for="feedPaste">Or paste the feed XML</label>
@@ -124,10 +203,11 @@
   </details>
 
   <footer>
-    Runs on your phone: no server, no tracking. The article list is fetched from Fight Back! News (hosted on Write.as), which sees your IP like any visit. If that list cannot be reached, the app tries the Fight Back! News RSS feed, or you can paste or upload a saved feed.
+    Runs on your phone: no server, no tracking. The article list is fetched from Fight Back! News (hosted on Write.as), which sees your IP like any visit. If that list cannot be reached, the app tries the Fight Back! News RSS feed, uses saved stories when offline, or lets you paste or upload text.
     Voices: Kokoro-82M (Apache 2.0) and Piper LJSpeech (public domain data). <a href="LICENSES.txt">Licences</a>.
   </footer>
 </main>
+<script src="storage.js"></script>
 <script src="speech.js"></script>
 <script src="id3.js"></script>
 <script src="app.js"></script>
