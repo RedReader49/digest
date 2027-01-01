@@ -27,28 +27,113 @@
       <img class="fb-logo logo-osrs" src="icons/fbn-logo-osrs.png" alt="Fight Back! News" width="500" height="77">
       <img class="fb-logo logo-mark" src="icons/fbn-logo-light.png" alt="Fight Back! News" width="500" height="77">
     </div>
-    <h1>Fight Back! Digest</h1>
+    <div class="masthead-title">
+      <h1>Fight Back! Digest</h1>
+      <button type="button" id="settingsOpen" class="settings-gear" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settingsDialog" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.42h-3.84a.48.48 0 0 0-.48.42l-.36 2.54c-.59.24-1.13.55-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.72 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94L2.84 14.52a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.49.39 1.03.7 1.62.94l.36 2.54c.04.24.24.42.48.42h3.84c.24 0 .44-.18.48-.42l.36-2.54c.59-.24 1.13-.55 1.62-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
+    </div>
   </header>
   <p class="sub">Articles from Fight Back! News, read aloud as one MP3.</p>
 
-  <section class="settings" id="settings" aria-labelledby="h-settings">
-    <h2 id="h-settings">Settings</h2>
+  <div id="update" class="update" hidden role="status">
+    <span>A new version is ready.</span>
+    <button id="updateBtn" type="button" class="compact-icon button-icon" aria-label="Reload for new version" title="Reload for new version" data-tip="Reload for new version"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.6-1L20 12M4 12l2.3 6a7 7 0 0 0 11.6-1"/></svg></button>
+  </div>
 
-    <div id="privacyBox" class="privacy-note">
-      <strong>What this app can see / who sees your request</strong>
-      <p class="small">Fetching the news list shows your IP address to the feed host (Write.as / Fight Back! News), just like visiting any website. Audio is made on your phone — nothing is sent anywhere else. For zero network requests, paste or upload text in <strong>Study Reader</strong> below.</p>
+  <div id="offlineNote" class="offline-note" hidden role="status" aria-live="polite"></div>
+
+  <div id="feedAlert" class="alert" hidden role="alert">
+    <strong>Feed unavailable.</strong>
+    <span id="feedAlertText">The news list could not be reached.</span>
+    You can paste or upload a saved feed or raw text in Settings.
+    <button type="button" id="feedSettingsBtn" class="wide">Open feed tools in Settings</button>
+  </div>
+
+<p id="countHint" class="hint" aria-live="polite"></p>
+
+  <h2 id="h-pick">Stories</h2>
+  <p id="listStatus" class="hint" aria-live="polite">Loading articles…</p>
+  <p class="pick-bar">
+    <label class="visually-hidden" for="filter">Filter articles by title</label>
+    <input id="filter" type="search" placeholder="Filter by title" autocomplete="off" spellcheck="false">
+  </p>
+  <div class="pick-meta">
+    <p id="selectedCount" aria-live="polite">0 / 10 selected</p>
+    <button type="button" id="clearSel" disabled class="compact-icon button-icon" aria-label="Clear selection" title="Clear selection" data-tip="Clear selection"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div id="articleList" class="article-list" role="group" aria-labelledby="h-pick"></div>
+
+  <div id="learnerMainWarning" class="alert" hidden>
+    <span>Spanish Learner Mode needs a Kokoro voice.</span>
+    <button type="button" id="learningSettingsBtn">Open Learning settings</button>
+  </div>
+
+  <div class="quick-controls" id="quickControls">
+    <div id="quickSpeedPop" class="quick-popover" role="group" aria-label="Playback speed" hidden><button type="button" data-quick-rate="0.75" aria-pressed="false">0.75×</button><button type="button" data-quick-rate="1" aria-pressed="false">1×</button><button type="button" data-quick-rate="1.25" aria-pressed="false">1.25×</button><button type="button" data-quick-rate="1.5" aria-pressed="false">1.5×</button><button type="button" data-quick-rate="2" aria-pressed="false">2×</button></div>
+    <div id="quickMixPop" class="quick-popover quick-mix-pop" role="group" aria-labelledby="quickMixTitle" hidden>
+      <p id="quickMixTitle" class="quick-pop-title">Commute Mix</p>
+      <button type="button" data-quick-mix="3" aria-pressed="false"><span>Latest 3</span><span id="quickEst3" class="quick-est"></span></button><button type="button" data-quick-mix="5" aria-pressed="false"><span>Latest 5</span><span id="quickEst5" class="quick-est"></span></button><button type="button" data-quick-mix="10" aria-pressed="false"><span>Latest 10</span><span id="quickEst10" class="quick-est"></span></button>
     </div>
+    <div class="quick-row" role="group" aria-label="Quick controls">
+      <button type="button" id="quickSpeed" class="quick-btn" aria-label="Playback speed: 1×" title="Playback speed" aria-haspopup="true" aria-expanded="false" aria-controls="quickSpeedPop"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0z"/></svg><span class="quick-speed-value" id="quickSpeedValue">1×</span><span class="quick-label">Speed</span></button>
+      <button type="button" id="quickMix" class="quick-btn" aria-label="Commute Mix" title="Commute Mix" aria-haspopup="true" aria-expanded="false" aria-controls="quickMixPop"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="15" rx="2"/><path d="M4 11h16M8 18v3M16 18v3M8 14h.01M16 14h.01"/></svg><span class="quick-label">Commute</span></button>
+      <button type="button" id="quickLearner" class="quick-btn" aria-label="Spanish Learner Mode" title="Spanish Learner Mode" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/><path d="M9 9h6M9 13h4"/></svg><span class="quick-label" id="quickLearnerLabel">Spanish: Off</span></button>
+    </div>
+  </div>
 
-    <label class="block" for="themeSelect">Theme</label>
-    <select id="themeSelect">
-      <option value="default">Default</option>
-      <option value="snes">SNES 8-bit</option>
-      <option value="matrix">Matrix Hacker</option>
-      <option value="osrs">RuneScape 2007</option>
-      <option value="ios6">Old iPhone</option>
-      <option value="aero">Glass Aero</option>
-      <option value="win95">Windows 95</option>
+  <p><button id="build" class="wide build-with-icon" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="17" y="12" width="4" height="8" rx="1"/></svg><span>Build digest</span></button></p>
+  <p id="firstNote" class="hint small">The first build downloads the voice (about 125 MB) once. Use Wi-Fi and keep the screen on. After that, the voice stays on this phone.</p>
+
+  <section id="progressBox" hidden aria-label="Build progress">
+    <p id="status" role="status" aria-live="polite"></p>
+    <progress id="bar" max="100" value="0" aria-label="Build progress"></progress>
+    <div class="meta"><span id="pct">0%</span><span id="eta"></span></div>
+    <p id="wakeNote" class="hint small"></p>
+    <p class="cancel-row"><button id="cancel" type="button" class="compact-icon button-icon" aria-label="Cancel build" title="Cancel build" data-tip="Cancel build"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button></p>
+    <ol id="log" class="log" aria-label="Articles"></ol>
+  </section>
+
+  <section id="outBox" hidden aria-labelledby="h-out">
+    <h2 id="h-out">Your digest</h2>
+    <audio id="preview" controls preload="metadata" aria-label="Digest preview"></audio>
+    <p id="resumeHint" class="hint small" hidden aria-live="polite"></p>
+    <div class="player-controls" aria-label="Playback controls">
+      <div class="skip-row">
+        <button type="button" id="skipBack" class="compact-icon button-icon" aria-label="Back 15 seconds" title="Back 15 seconds" data-tip="Back 15 seconds"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="skip-number" aria-hidden="true">15</span></button>
+        <button type="button" id="skipFwd" class="compact-icon button-icon" aria-label="Forward 15 seconds" title="Forward 15 seconds" data-tip="Forward 15 seconds"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span class="skip-number" aria-hidden="true">15</span></button>
+      </div>
+    </div>
+    <div class="out-actions">
+      <a id="download" href="#" download class="button compact-icon button-icon" aria-label="Download MP3" title="Download MP3" data-tip="Download MP3"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg></a>
+      <button type="button" id="shareMp3" class="compact-icon button-icon" aria-label="Share MP3" title="Share MP3" data-tip="Share MP3"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 16V3m-4 4 4-4 4 4M5 12v8h14v-8"/></svg></button>
+    </div>
+    <p id="outActionHint" class="hint small" aria-live="polite"></p>
+    <details id="chapterBox" hidden>
+      <summary>Chapters</summary>
+      <ol id="chapterList" class="chapter-list"></ol>
+    </details>
+    <p id="outName" class="small"></p>
+  </section>
+
+</main>
+
+<dialog id="settingsDialog" class="settings-dialog" aria-labelledby="h-settings">
+  <div class="settings-sheet">
+    <div class="settings-header">
+      <h2 id="h-settings" tabindex="-1">Settings</h2>
+      <button type="button" id="settingsClose" class="settings-close-icon" aria-label="Close settings" title="Close settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="settings-content">
+      <section id="settingsPlayback" class="settings-group" aria-labelledby="h-settings-playback">
+        <h3 id="h-settings-playback">Voice &amp; playback</h3>
+  <div class="voice-box">
+    <label class="block" for="voiceSelect">Voice</label>
+    <select id="voiceSelect" aria-describedby="voiceHint">
+      <option value="kokoro-af_heart">Kokoro — Female (af_heart)</option>
+      <option value="kokoro-am_michael">Kokoro — Male (am_michael)</option>
+      <option value="piper-ljspeech">Piper — Fast / light (fallback)</option>
     </select>
+    <p id="voiceHint" class="hint small">Kokoro sounds more natural; Piper is faster and uses less memory. If Kokoro fails to load, Piper is used automatically.</p>
+  </div>
 
     <div class="setting-row">
       <label class="learner-toggle" for="lightModeToggle">
@@ -58,62 +143,30 @@
       <p id="lightModeNote" class="hint small">Uses Piper by default — faster and lower memory so older or low-RAM phones don't crash mid-build.</p>
     </div>
 
-    <div class="setting-row">
-      <button type="button" id="shareFeed">Share feed file (.xml)</button>
-      <p id="shareFeedHint" class="hint small" aria-live="polite">Export loaded stories as a tiny .xml file you can AirDrop, Signal, or Bluetooth to coworkers.</p>
-    </div>
-
-    <div class="setting-row clear-box">
-      <label class="learner-toggle" for="clearVoiceModel">
-        <input id="clearVoiceModel" type="checkbox">
-        <span>Also delete voice model (~125 MB)</span>
-      </label>
-      <p><button type="button" id="clearAllBtn" class="danger-btn">Clear local cache &amp; history</button></p>
-      <p id="clearStatus" class="hint small" aria-live="polite"></p>
-    </div>
-  </section>
-
-  <div id="update" class="update" hidden role="status">
-    <span>A new version is ready.</span>
-    <button id="updateBtn" type="button">Reload</button>
-  </div>
-
-  <div id="offlineNote" class="offline-note" hidden role="status" aria-live="polite"></div>
-
-  <div id="feedAlert" class="alert" hidden role="alert">
-    <strong>Feed unavailable.</strong>
-    <span id="feedAlertText">The news list could not be reached.</span>
-    You can paste or upload a saved feed or raw text below.
-  </div>
-
+        <div class="setting-row">
+          <p id="h-speed" class="settings-label">Playback speed</p>
+      <div class="speed-row" role="group" aria-labelledby="h-speed">
+        <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
+        <button type="button" class="speed-btn" data-rate="1">1x</button>
+        <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
+        <button type="button" class="speed-btn" data-rate="1.5">1.5x</button>
+        <button type="button" class="speed-btn" data-rate="2">2x</button>
+      </div>
+  
+        </div>
+        <div class="setting-row">
   <h2 id="h-quick">Commute Mix</h2>
   <div class="quick" role="group" aria-labelledby="h-quick">
     <button type="button" id="latest3">Latest 3 <span class="est" id="est3"></span></button>
     <button type="button" id="latest5">Latest 5 <span class="est" id="est5"></span></button>
     <button type="button" id="latest10">Latest 10 <span class="est" id="est10"></span></button>
   </div>
-  <p id="countHint" class="hint" aria-live="polite"></p>
+  
+        </div>
+      </section>
 
-  <h2 id="h-pick">Or pick articles</h2>
-  <p id="listStatus" class="hint" aria-live="polite">Loading articles…</p>
-  <p class="pick-bar">
-    <label class="visually-hidden" for="filter">Filter articles by title</label>
-    <input id="filter" type="search" placeholder="Filter by title" autocomplete="off" spellcheck="false">
-  </p>
-  <div class="pick-meta">
-    <p id="selectedCount" aria-live="polite">0 / 10 selected</p>
-    <button type="button" id="clearSel" disabled>Clear selection</button>
-  </div>
-  <div id="articleList" class="article-list" role="group" aria-labelledby="h-pick"></div>
-
-  <div class="voice-box">
-    <label class="block" for="voiceSelect">Voice</label>
-    <select id="voiceSelect" aria-describedby="voiceHint">
-      <option value="kokoro-af_heart">Kokoro — Female (af_heart)</option>
-      <option value="kokoro-am_michael">Kokoro — Male (am_michael)</option>
-      <option value="piper-ljspeech">Piper — Fast / light (fallback)</option>
-    </select>
-    <p id="voiceHint" class="hint small">Kokoro sounds more natural; Piper is faster and uses less memory. If Kokoro fails to load, Piper is used automatically.</p>
+      <section id="settingsLearning" class="settings-group" aria-labelledby="h-settings-learning">
+        <h3 id="h-settings-learning">Learning</h3>
     <div class="learner-box">
       <label class="learner-toggle" for="learnerMode">
         <input id="learnerMode" type="checkbox" aria-describedby="learnerHint">
@@ -130,54 +183,13 @@
         <p id="learnerLoopNote" class="hint small">Spanish loop tip: use the -15s button in the player below to repeat any slower → normal Spanish pair. Per-sentence auto-loop will unlock once prebuilt lessons include sentence timestamps.</p>
       </div>
     </div>
-  </div>
 
-  <p><button id="build" class="wide" type="button">Build digest</button></p>
-  <p id="firstNote" class="hint small">The first build downloads the voice (about 125 MB) once. Use Wi-Fi and keep the screen on. After that, the voice stays on this phone.</p>
-
-  <section id="progressBox" hidden aria-label="Build progress">
-    <p id="status" role="status" aria-live="polite"></p>
-    <progress id="bar" max="100" value="0" aria-label="Build progress"></progress>
-    <div class="meta"><span id="pct">0%</span><span id="eta"></span></div>
-    <p id="wakeNote" class="hint small"></p>
-    <p><button id="cancel" class="wide" type="button">Cancel</button></p>
-    <ol id="log" class="log" aria-label="Articles"></ol>
-  </section>
-
-  <section id="outBox" hidden aria-labelledby="h-out">
-    <h2 id="h-out">Your digest</h2>
-    <audio id="preview" controls preload="metadata" aria-label="Digest preview"></audio>
-    <p id="resumeHint" class="hint small" hidden aria-live="polite"></p>
-    <div class="player-controls" aria-label="Playback controls">
-      <div class="skip-row">
-        <button type="button" id="skipBack" aria-label="Back 15 seconds">-15s</button>
-        <button type="button" id="skipFwd" aria-label="Forward 15 seconds">+15s</button>
-      </div>
-      <div class="speed-row" role="group" aria-label="Playback speed">
-        <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
-        <button type="button" class="speed-btn" data-rate="1">1x</button>
-        <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
-        <button type="button" class="speed-btn" data-rate="1.5">1.5x</button>
-        <button type="button" class="speed-btn" data-rate="2">2x</button>
-      </div>
-    </div>
-    <div class="out-actions">
-      <a id="download" class="button" href="#" download>Download MP3</a>
-      <button type="button" id="shareMp3">Share MP3</button>
-      <button type="button" id="copyShowNotes">Copy show notes</button>
-    </div>
     <div id="outVocabRow" class="btn-row" hidden>
       <button type="button" id="copyVocabOut">Copy vocab list</button>
       <button type="button" id="downloadVocabOut">Download vocab (.txt)</button>
     </div>
-    <p id="outActionHint" class="hint small" aria-live="polite"></p>
-    <details id="chapterBox" hidden>
-      <summary>Chapters</summary>
-      <ol id="chapterList" class="chapter-list"></ol>
-    </details>
-    <p id="outName" class="small"></p>
-  </section>
 
+        <p id="outVocabStatus" class="hint small" aria-live="polite"></p>
   <details id="studyReader">
     <summary>Study Reader — paste text or upload .txt / .md <span id="studyBadge" class="badge badge-study" hidden></span></summary>
     <p class="hint small">Turn essays, flyers, meeting minutes, or strike bulletins into audio completely offline — never touches a network URL.</p>
@@ -192,6 +204,32 @@
     <div id="studyQueueList" class="study-queue" aria-label="Study Reader queue"></div>
   </details>
 
+      </section>
+
+      <section id="settingsTools" class="settings-group" aria-labelledby="h-settings-tools">
+        <h3 id="h-settings-tools">Tools</h3>
+
+    <label class="block" for="themeSelect">Theme</label>
+    <select id="themeSelect">
+      <option value="default">Default</option>
+      <option value="snes">SNES 8-bit</option>
+      <option value="matrix">Matrix Hacker</option>
+      <option value="osrs">RuneScape 2007</option>
+      <option value="ios6">Old iPhone</option>
+      <option value="aero">Glass Aero</option>
+      <option value="win95">Windows 95</option>
+    </select>
+
+    <div class="setting-row">
+      <button type="button" id="shareFeed">Share feed file (.xml)</button>
+      <p id="shareFeedHint" class="hint small" aria-live="polite">Export loaded stories as a tiny .xml file you can AirDrop, Signal, or Bluetooth to coworkers.</p>
+    </div>
+
+        <div class="setting-row" id="showNotesRow" hidden>
+      <button type="button" id="copyShowNotes">Copy show notes</button>
+
+          <p id="showNotesStatus" class="hint small" aria-live="polite"></p>
+        </div>
   <details id="fallback">
     <summary>Feed won't load? Use a saved feed (.xml)</summary>
     <label class="block" for="feedFile">Upload a saved feed file (.xml)</label>
@@ -202,11 +240,34 @@
     <button id="clearManual" type="button" hidden>Use the live list again</button>
   </details>
 
+      </section>
+
+      <section id="settingsPrivacy" class="settings-group" aria-labelledby="h-settings-privacy">
+        <h3 id="h-settings-privacy">Privacy &amp; storage</h3>
+    <div id="privacyBox" class="privacy-note">
+      <strong>What this app can see / who sees your request</strong>
+      <p class="small">Fetching the news list shows your IP address to the feed host (Write.as / Fight Back! News), just like visiting any website. Audio is made on your phone — nothing is sent anywhere else. For zero network requests, paste or upload text in <strong>Study Reader</strong> under Learning above.</p>
+    </div>
+
+    <div class="setting-row clear-box">
+      <label class="learner-toggle" for="clearVoiceModel">
+        <input id="clearVoiceModel" type="checkbox">
+        <span>Also delete voice model (~125 MB)</span>
+      </label>
+      <p><button type="button" id="clearAllBtn" class="danger-btn">Clear local cache &amp; history</button></p>
+      <p id="clearStatus" class="hint small" aria-live="polite"></p>
+    </div>
+
   <footer>
     Runs on your phone: no server, no tracking. The article list is fetched from Fight Back! News (hosted on Write.as), which sees your IP like any visit. If that list cannot be reached, the app tries the Fight Back! News RSS feed, uses saved stories when offline, or lets you paste or upload text.
     Voices: Kokoro-82M (Apache 2.0) and Piper LJSpeech (public domain data). <a href="LICENSES.txt">Licences</a>.
   </footer>
-</main>
+
+      </section>
+    </div>
+  </div>
+</dialog>
+
 <script src="storage.js"></script>
 <script src="speech.js"></script>
 <script src="id3.js"></script>

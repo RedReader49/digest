@@ -400,7 +400,7 @@
         rebuildCatalog(studyQueue.length + ' Study Reader item' + (studyQueue.length === 1 ? '' : 's') + ' ready offline.');
         return;
       }
-      showOfflineNote('Offline — no saved stories yet. Connect once to cache the feed, or paste text in Study Reader below.');
+      showOfflineNote('Offline — no saved stories yet. Connect once to cache the feed, or paste text in Study Reader in Settings.');
       $('listStatus').textContent = 'Offline. Paste text in Study Reader or upload a saved .xml feed.';
       return;
     }
@@ -1313,7 +1313,7 @@
     if (building) return;
     const articles = selectedArticles();
     if (!articles.length) {
-      $('countHint').textContent = 'Select at least one article, or tap Latest 3, 5, or 10.';
+      $('countHint').textContent = 'Select at least one article, or choose Latest 3, 5, or 10 in Settings.';
       $('countHint').classList.remove('warn');
       return;
     }
@@ -1709,7 +1709,7 @@
     $('copyShowNotes').addEventListener('click', async () => {
       if (!lastShowNotes) return;
       const ok = await copyText(lastShowNotes);
-      if ($('outActionHint')) $('outActionHint').textContent = ok ? 'Show notes copied — ready to paste into Signal.' : 'Could not copy show notes.';
+      if ($('showNotesStatus')) $('showNotesStatus').textContent = ok ? 'Show notes copied — ready to paste into Signal.' : 'Could not copy show notes.';
     });
   }
 
@@ -1759,7 +1759,7 @@
     }
   }
   wireVocabAction('copyVocabTop', 'downloadVocabTop', () => collectVocab(selectedArticles(), currentVoice()), $('learnerVocabStatus'));
-  wireVocabAction('copyVocabOut', 'downloadVocabOut', () => lastVocabGroups, $('outActionHint'));
+  wireVocabAction('copyVocabOut', 'downloadVocabOut', () => lastVocabGroups, $('outVocabStatus'));
 
   /* ---------- Study Reader queue (paste raw text / upload .txt, .md) ---------- */
   function renderStudyQueue() {
@@ -2051,4 +2051,282 @@
   Object.defineProperty(self.__digestTest, 'catalog', { get: () => catalog });
   Object.defineProperty(self.__digestTest, 'selected', { get: () => selectedArticles() });
   Object.defineProperty(self.__digestTest, 'studyQueue', { get: () => studyQueue });
+})();
+
+/* ---------- Settings panel: only remembered for this browser session ---------- */
+(function () {
+  'use strict';
+  const dialog = document.getElementById('settingsDialog');
+  const openBtn = document.getElementById('settingsOpen');
+  const closeBtn = document.getElementById('settingsClose');
+  if (!dialog || !openBtn || !closeBtn) return;
+  const KEY = 'digest_settings_panel_open';
+  let returnFocus = openBtn;
+  let pressedBackdrop = false;
+
+  function remember(open) {
+    try { sessionStorage.setItem(KEY, open ? '1' : '0'); } catch (e) { /* session storage unavailable */ }
+  }
+  function syncTheme() {
+    if (!document.documentElement.hasAttribute('data-theme')) {
+      dialog.style.removeProperty('background-color');
+      dialog.style.removeProperty('color');
+      return;
+    }
+    const cs = getComputedStyle(document.body); // CSS object model is allowed by the CSP.
+    dialog.style.backgroundColor = cs.backgroundColor;
+    dialog.style.color = cs.color;
+  }
+  function open(trigger) {
+    if (dialog.open) return;
+    returnFocus = trigger || openBtn;
+    syncTheme();
+    dialog.showModal();
+    openBtn.setAttribute('aria-expanded', 'true');
+    document.documentElement.classList.add('settings-open');
+    remember(true);
+    closeBtn.focus({ preventScroll: true });
+  }
+  function close() {
+    if (dialog.open) dialog.close();
+  }
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    openBtn.setAttribute('aria-expanded', 'false');
+    document.documentElement.classList.remove('settings-open');
+    remember(false);
+    const target = returnFocus && returnFocus.isConnected && returnFocus.getClientRects().length ? returnFocus : openBtn;
+    target.focus({ preventScroll: true });
+  });
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    close();
+  });
+  openBtn.addEventListener('click', () => open(openBtn));
+  closeBtn.addEventListener('click', close);
+
+  function outside(e) {
+    if (e.target !== dialog) return false;
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  }
+  dialog.addEventListener('pointerdown', (e) => { pressedBackdrop = outside(e); });
+  dialog.addEventListener('click', (e) => {
+    if (pressedBackdrop && outside(e)) close();
+    pressedBackdrop = false;
+  });
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const items = Array.from(dialog.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]'))
+      .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length && !el.closest('[hidden]'));
+    const visible = items.filter((el) => {
+      const details = el.closest('details:not([open])');
+      return !details || (el.tagName === 'SUMMARY' && el.parentElement === details);
+    });
+    if (!visible.length) { e.preventDefault(); return; }
+    const first = visible[0], last = visible[visible.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !visible.includes(document.activeElement))) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !visible.includes(document.activeElement))) {
+      e.preventDefault(); first.focus();
+    }
+  });
+
+  const feedBtn = document.getElementById('feedSettingsBtn');
+  if (feedBtn) feedBtn.addEventListener('click', () => {
+    open(feedBtn);
+    const fallback = document.getElementById('fallback');
+    fallback.open = true;
+    fallback.scrollIntoView({ block: 'start' });
+  });
+  const learningBtn = document.getElementById('learningSettingsBtn');
+  if (learningBtn) learningBtn.addEventListener('click', () => {
+    open(learningBtn);
+    document.getElementById('settingsLearning').scrollIntoView({ block: 'start' });
+  });
+
+  function mirrorHidden(sourceId, targetId, invert) {
+    const source = document.getElementById(sourceId);
+    const target = document.getElementById(targetId);
+    if (!source || !target) return;
+    const sync = () => { target.hidden = source.hidden; };
+    sync();
+    new MutationObserver(sync).observe(source, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  mirrorHidden('learnerPiperHint', 'learnerMainWarning');
+  mirrorHidden('outBox', 'showNotesRow');
+  new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  try {
+    if (sessionStorage.getItem(KEY) === '1') open(openBtn);
+  } catch (e) { /* start closed */ }
+})();
+
+/* ---------- Compact main-screen quick controls ---------- */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const wrap = $('quickControls');
+  if (!wrap) return;
+  const speed = $('quickSpeed'), mix = $('quickMix'), learner = $('quickLearner');
+  const pops = [
+    { button: speed, panel: $('quickSpeedPop') },
+    { button: mix, panel: $('quickMixPop') }
+  ];
+
+  function sync() {
+    const active = document.querySelector('#settingsDialog .speed-btn[aria-pressed="true"]');
+    const rate = active ? parseFloat(active.getAttribute('data-rate')) : 1;
+    const text = rate + '×';
+    $('quickSpeedValue').textContent = text;
+    speed.setAttribute('aria-label', 'Playback speed: ' + text);
+    speed.title = 'Playback speed: ' + text;
+    wrap.querySelectorAll('[data-quick-rate]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', parseFloat(btn.dataset.quickRate) === rate ? 'true' : 'false');
+    });
+    [3, 5, 10].forEach((n) => {
+      const src = $('latest' + n);
+      const dst = wrap.querySelector('[data-quick-mix="' + n + '"]');
+      const est = $('est' + n).textContent.replace(/[()]/g, '');
+      $('quickEst' + n).textContent = est;
+      dst.disabled = src.disabled || !est;
+    });
+    mix.disabled = $('latest3').disabled;
+    learner.disabled = $('learnerMode').disabled;
+    const on = $('learnerMode').checked;
+    learner.setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('quickLearnerLabel').textContent = on ? 'Spanish: On' : 'Spanish: Off';
+    learner.title = on ? 'Spanish Learner Mode: on' : 'Spanish Learner Mode: off';
+    pops.forEach((p) => { if (p.button.disabled) closePop(false); });
+  }
+
+  function markMix() {
+    const cat = window.__digestTest ? window.__digestTest.catalog : [];
+    const sel = window.__digestTest ? window.__digestTest.selected : [];
+    [3, 5, 10].forEach((n) => {
+      const expected = cat.slice(0, n);
+      const same = expected.length > 0 && sel.length === expected.length &&
+        expected.every((a, i) => sel[i] && a.id === sel[i].id);
+      wrap.querySelector('[data-quick-mix="' + n + '"]').setAttribute('aria-pressed', same ? 'true' : 'false');
+    });
+  }
+
+  function closePop(restore) {
+    let closed = null;
+    pops.forEach((p) => {
+      if (!p.panel.hidden) closed = p.button;
+      p.panel.hidden = true;
+      p.button.setAttribute('aria-expanded', 'false');
+    });
+    if (restore && closed) closed.focus({ preventScroll: true });
+  }
+
+  function openPop(p) {
+    const wasOpen = !p.panel.hidden;
+    closePop(false);
+    if (wasOpen) return;
+    sync(); markMix();
+    p.panel.hidden = false;
+    p.button.setAttribute('aria-expanded', 'true');
+    if (document.documentElement.hasAttribute('data-theme')) {
+      const cs = getComputedStyle(document.body);
+      p.panel.style.backgroundColor = cs.backgroundColor;
+      p.panel.style.color = cs.color;
+    } else {
+      p.panel.style.removeProperty('background-color');
+      p.panel.style.removeProperty('color');
+    }
+    const rect = wrap.getBoundingClientRect();
+    const height = p.panel.getBoundingClientRect().height;
+    const above = window.innerHeight - rect.bottom < height + 12 && rect.top > window.innerHeight - rect.bottom;
+    p.panel.classList.toggle('above', above);
+    if ((above && rect.top < height + 8) || (!above && window.innerHeight - rect.bottom < height + 8)) {
+      p.panel.scrollIntoView({ block: 'nearest' });
+    }
+    const first = p.panel.querySelector('button[aria-pressed="true"]:not(:disabled)') ||
+                  p.panel.querySelector('button:not(:disabled)');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  pops.forEach((p) => {
+    p.button.addEventListener('click', () => openPop(p));
+    p.panel.addEventListener('keydown', (e) => {
+      if (!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+      const items = Array.from(p.panel.querySelectorAll('button:not(:disabled)'));
+      if (!items.length) return;
+      e.preventDefault();
+      let i = items.indexOf(document.activeElement);
+      if (e.key === 'Home') i = 0;
+      else if (e.key === 'End') i = items.length - 1;
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') i = (i + 1) % items.length;
+      else i = (i - 1 + items.length) % items.length;
+      items[i].focus();
+    });
+  });
+  wrap.querySelectorAll('[data-quick-rate]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const src = document.querySelector('#settingsDialog .speed-btn[data-rate="' + btn.dataset.quickRate + '"]');
+      if (src) src.click();
+      sync(); closePop(true);
+    });
+  });
+  wrap.querySelectorAll('[data-quick-mix]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const src = $('latest' + btn.dataset.quickMix);
+      if (src && !src.disabled) src.click();
+      sync(); markMix(); closePop(true);
+    });
+  });
+  learner.addEventListener('click', () => {
+    closePop(false);
+    if (!$('learnerMode').disabled) $('learnerMode').click();
+    sync();
+  });
+  document.addEventListener('click', (e) => {
+    if (!wrap.contains(e.target)) closePop(false);
+    sync();
+  });
+  document.addEventListener('change', sync);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && pops.some((p) => !p.panel.hidden)) {
+      e.preventDefault();
+      closePop(true);
+    }
+  });
+  wrap.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !wrap.contains(e.relatedTarget)) closePop(false);
+  });
+  $('settingsOpen').addEventListener('click', () => closePop(false));
+
+  const observer = new MutationObserver(sync);
+  observer.observe(document.getElementById('settingsPlayback'), {
+    subtree: true, childList: true, characterData: true, attributes: true,
+    attributeFilter: ['aria-pressed','disabled','class']
+  });
+  observer.observe($('learnerPiperHint'), { attributes: true, attributeFilter: ['hidden'] });
+  observer.observe($('learnerMode'), { attributes: true, attributeFilter: ['disabled','checked'] });
+  observer.observe($('build'), { attributes: true, attributeFilter: ['disabled'] });
+  observer.observe($('learnerMainWarning'), { attributes: true, attributeFilter: ['hidden'] });
+  observer.observe($('selectedCount'), { childList: true, characterData: true, subtree: true });
+  // updateLearnerUi also changes the learner tools; observe those for programmatic resets.
+  observer.observe($('learnerTools'), { attributes: true, attributeFilter: ['hidden'] });
+  observer.observe($('firstNote'), { attributes: true, childList: true, characterData: true, subtree: true });
+  window.addEventListener('pageshow', sync);
+
+  let tipTimer = null;
+  document.querySelectorAll('main [data-tip], #settingsOpen').forEach((el) => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.show-tip').forEach((item) => item.classList.remove('show-tip'));
+      el.classList.add('show-tip');
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(() => el.classList.remove('show-tip'), 1200);
+    });
+  });
+  $('settingsOpen').setAttribute('data-tip', 'Settings');
+  sync();
 })();

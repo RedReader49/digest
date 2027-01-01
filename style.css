@@ -1512,3 +1512,186 @@ html[data-theme="win95"] .badge-study {
   border-radius: 0;
   border-radius: 0;
 }
+
+
+/* ---------- Settings panel ---------- */
+.masthead-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.masthead-title h1 { min-width: 0; overflow-wrap: anywhere; }
+button.settings-gear {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 48px; width: 48px; min-width: 48px; height: 48px; min-height: 48px;
+  padding: 8px; margin: 0; border-radius: 50%;
+}
+.settings-gear:focus-visible, #settingsDialog :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+html.settings-open { overflow: hidden; }
+html body #settingsDialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: 36rem;
+  height: min(88vh, 900px);
+  height: min(88dvh, 900px);
+  max-height: calc(100dvh - env(safe-area-inset-top));
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid rgba(128,128,128,.5);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: Canvas;
+  color: CanvasText;
+  overflow: hidden;
+  box-shadow: 0 -8px 32px rgba(0,0,0,.28);
+}
+html body #settingsDialog:not([open]) { display: none; }
+html body #settingsDialog[open] { display: block; }
+#settingsDialog::backdrop { background: rgba(0,0,0,.55); }
+.settings-sheet { display: flex; flex-direction: column; height: 100%; }
+.settings-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex: 0 0 auto; padding: 10px 16px;
+  border-bottom: 1px solid rgba(128,128,128,.4);
+}
+html #settingsDialog .settings-header h2 { margin: 0; }
+html body #settingsDialog button,
+html body #settingsDialog select,
+html body #settingsDialog input:not([type=checkbox]),
+html body #settingsDialog textarea,
+html body #settingsDialog summary {
+  min-height: 44px; min-width: 44px; box-sizing: border-box; max-width: 100%;
+}
+html body #settingsDialog .learner-toggle { min-height: 44px; width: 100%; }
+html body #settingsDialog footer a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+.settings-content {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 16px calc(20px + env(safe-area-inset-bottom));
+}
+.settings-group { padding: 16px 0; border-bottom: 1px solid rgba(128,128,128,.35); }
+.settings-group:last-child { border-bottom: 0; }
+.settings-group h3 { font-size: 1.15rem; margin: 0 0 8px; }
+.settings-label { font-weight: 600; margin: 0 0 8px; }
+#settingsDialog details { margin: 12px 0 0; }
+#settingsDialog .voice-box { margin: 0 0 12px; }
+#settingsDialog #h-quick { font-size: 1rem; margin: 0 0 8px; }
+#settingsDialog select { width: 100%; padding: 8px 10px; }
+#settingsDialog footer { margin-top: 24px; }
+@media (min-width: 700px) {
+  html body #settingsDialog { inset: auto 0 auto 0; top: 50%; transform: translateY(-50%); border-radius: 18px; border-bottom: 1px solid rgba(128,128,128,.5); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #settingsDialog[open] { animation: settings-rise .16s ease-out; }
+  @keyframes settings-rise { from { opacity: .6; margin-bottom: -12px; } to { opacity: 1; margin-bottom: 0; } }
+}
+
+/* Use solid default panel colors and keep inherited panel colors for other themes. */
+.settings-sheet { background-color: inherit; }
+@media (prefers-color-scheme: light) {
+  html:not([data-theme]) body #settingsDialog { background-color: #fff; color: #111; }
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) body #settingsDialog { background-color: #121212; color: #eee; }
+}
+
+
+/* ---------- Compact main-screen controls ---------- */
+button.settings-gear {
+  flex-basis: 44px; width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+  padding: 9px; border-color: transparent; background: transparent; color: inherit;
+  box-shadow: none; box-sizing: border-box; position: relative;
+}
+button.settings-gear:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.quick-controls { position: relative; margin: 0 0 8px; }
+.quick-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+html body main .quick-btn {
+  box-sizing: border-box; min-width: 44px; width: 100%; height: 44px; min-height: 44px;
+  padding: 3px 5px; margin: 0; display: flex; align-items: center; justify-content: center;
+  gap: 4px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 22px; font-size: 13px; line-height: 1.1;
+  background: Canvas; color: CanvasText; box-shadow: none;
+}
+html[data-theme] body main .quick-btn { color: inherit; background: transparent; }
+.quick-btn svg, .compact-icon svg, .build-with-icon svg { flex-shrink: 0; }
+.quick-label { white-space: nowrap; }
+.quick-speed-value { font-weight: 700; font-size: 14px; white-space: nowrap; }
+html body main .quick-btn[aria-pressed="true"] {
+  background: #a71920; color: #fff; border-color: #a71920; font-weight: 700;
+}
+html body main .quick-btn[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.quick-btn:disabled { opacity: .5; }
+.quick-popover {
+  position: absolute; z-index: 30; left: 0; top: calc(100% + 6px);
+  box-sizing: border-box; width: 100%; padding: 8px;
+  display: flex; gap: 4px;
+  background: #fff; color: #111;
+  border: 1px solid rgba(128,128,128,.6); border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.25);
+}
+.quick-popover.above { top: auto; bottom: calc(100% + 6px); }
+.quick-popover > button {
+  flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 4px 2px;
+  font-size: 15px; box-sizing: border-box;
+}
+.quick-mix-pop { left: auto; right: 0; width: min(100%, 19rem); flex-direction: column; }
+.quick-mix-pop > button {
+  width: 100%; flex: auto; display: flex; justify-content: space-between;
+  align-items: center; padding: 6px 12px; text-align: left;
+}
+.quick-pop-title { margin: 2px 6px 4px; font-size: 14px; font-weight: 700; }
+.quick-est { font-size: 14px; }
+.quick-popover [aria-pressed="true"] { font-weight: 700; outline: 2px solid currentColor; outline-offset: -2px; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .quick-popover { background: #222; color: #f2f2f2; }
+}
+
+html body main .compact-icon {
+  position: relative; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+  padding: 8px; margin: 0; border-radius: 50%;
+}
+html body main .compact-icon:disabled { opacity: .4; }
+.skip-number { font-size: 12px; font-weight: 700; margin-left: -2px; }
+html body main #skipBack, html body main #skipFwd { width: 58px; min-width: 58px; flex-basis: 58px; border-radius: 22px; padding: 4px 6px; }
+#outBox .skip-row, #outBox .out-actions, .cancel-row { display: flex; justify-content: center; gap: 12px; margin: 8px 0; }
+html body main .compact-icon::after, button.settings-gear[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute; z-index: 40; bottom: calc(100% + 6px); left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 8px; border-radius: 5px;
+  background: #222; color: #fff; font-size: 12px; line-height: 1.2;
+  font-weight: 400; white-space: nowrap; pointer-events: none;
+  visibility: hidden; opacity: 0;
+}
+button.settings-gear[data-tip]::after { top: calc(100% + 6px); bottom: auto; left: auto; right: 0; transform: none; }
+html body main #clearSel::after { left: auto; right: 0; transform: none; }
+@media (hover: hover) {
+  html body main .compact-icon:hover::after, button.settings-gear[data-tip]:hover::after {
+    visibility: visible; opacity: 1;
+  }
+}
+html body main .compact-icon:focus-visible::after, button.settings-gear[data-tip]:focus-visible::after,
+html body main .compact-icon.show-tip::after {
+  visibility: visible; opacity: 1;
+}
+html body #settingsDialog button.settings-close-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 8px; border-radius: 50%;
+  border-color: transparent; background: transparent; color: inherit;
+}
+button.build-with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.quick-controls :focus-visible, main .compact-icon:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+@media (max-width: 359px) {
+  html body main .quick-btn { flex-direction: column; gap: 0; }
+  .quick-label { font-size: 11px; }
+  .quick-btn svg { width: 17px; height: 17px; }
+  .quick-btn { display: none; }
+  html body main .quick-btn { display: flex; position: relative; }
+  .quick-speed-value { position: absolute; right: 5px; top: 2px; font-size: 11px; }
+}
+html body main #download.compact-icon {
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  background: transparent; color: inherit; text-decoration: none;
+}
